@@ -144,7 +144,7 @@ footer.app{max-width:960px;margin:2rem auto;padding:0 1rem;color:var(--muted);fo
 </header>
 <main id="main"></main>
 <footer class="app">
-  Progress is stored locally in your browser (localStorage key <code>mo210-progress</code>). Use Export on the Classes tab to back it up.
+  Progress is stored locally in your browser (localStorage key <code>mo210-progress-v2</code>; older v1 progress migrates automatically). Use Export on the Classes tab to back it up.
 </footer>
 <script>
 "use strict";
@@ -2527,6 +2527,901 @@ ans:0,
 exp:"The checker re-evaluates live: supplying alt text removes that finding immediately — the visible confirmation the fix landed.",
 whyWrong:[null,"Resolved items leave the list; they don't become warnings.","The pane updates in real time; no save cycle is needed.","The pane stays open for further findings — only the resolved entry goes."]});
 /* ============================================================
+   QUESTION BANK — v2 extras, part 1 (classes 1, 3, 4, 5, 6)
+   Brings every class to the 30-question minimum.
+   ============================================================ */
+
+/* ---------- Class 1 extras (+6) ---------- */
+Q({id:"1.1a-4", obj:"1.1a", cls:1, diff:2, type:"outcome", trap:"load-vs-load-to",
+stem:"Importing orders.csv, a user clicks the plain Load button instead of opening its dropdown. Where does the imported data end up?",
+opts:["On a brand-new worksheet, formatted as a table",
+"In the currently selected cell",
+"In cell A1 of the active worksheet",
+"Nowhere — Load only previews the data"],
+ans:0,
+exp:"Plain Load always creates a NEW worksheet and lands the data there as a table. Only Load To… lets you target an existing worksheet and cell.",
+whyWrong:[null,"The current selection is ignored by plain Load — targeting a cell requires Load To… > Existing worksheet.","The active worksheet is untouched; a new sheet is inserted.","Load performs the import — the preview happened in the previous window."]});
+
+Q({id:"1.2a-4", obj:"1.2a", cls:1, diff:2, type:"mc",
+stem:"A task reads: “On the Codes worksheet, replace every occurrence of the lowercase text ‘total’ with ‘subtotal’, leaving cells containing ‘Total’ unchanged.” Which setting makes the replacement safe?",
+opts:["Ctrl+H > Options > check Match case, then Replace All",
+"Ctrl+H and Replace All with default settings",
+"Ctrl+F with Match entire cell contents",
+"Sort the column first, then Replace All"],
+ans:0,
+exp:"Match case restricts Find/Replace to the exact capitalization typed — lowercase ‘total’ matches, ‘Total’ survives. Then Replace All.",
+whyWrong:[null,"Without Match case, ‘Total’ and ‘TOTAL’ also match and get replaced — exactly what the task forbids.","Ctrl+F only finds; and entire-cell matching addresses a different constraint than capitalization.","Sorting changes row order, not which text matches."]});
+
+Q({id:"1.2c-4", obj:"1.2c", cls:1, diff:2, type:"mc",
+stem:"Cell A1 contains a hyperlink pointing at the wrong worksheet. A task reads: “Change the link in A1 so it opens the Totals worksheet instead.” What is the correct procedure?",
+opts:["Right-click A1 > Edit Hyperlink (or select it and press Ctrl+K), then pick Totals under Place in This Document",
+"Right-click A1 > Remove Hyperlink, and retype the text",
+"Type Totals!A1 into the cell",
+"Home > Clear > Clear Formats on A1"],
+ans:0,
+exp:"Edit Hyperlink reopens the same dialog Ctrl+K created the link with — change the target to Place in This Document > Totals and OK.",
+whyWrong:[null,"Removing kills the link entirely; the task says change its target, and retyped text carries no link.","That replaces the cell's text with a reference-looking string — no hyperlink is created or changed.","Clear Formats strips the blue styling but the link still points at the wrong sheet."]});
+
+Q({id:"1.3a-4", obj:"1.3a", cls:1, diff:2, type:"mc", trap:"print-titles-vs-headers",
+stem:"A task reads: “Configure the Ledger worksheet so that columns A and B appear at the left of every printed page.” Which setting is being described?",
+opts:["Page Layout > Print Titles > Columns to repeat at left: $A:$B",
+"Page Layout > Print Titles > Rows to repeat at top",
+"View > Freeze Panes > Freeze First Column",
+"Insert > Header & Footer with the column text typed in"],
+ans:0,
+exp:"Print Titles works in both directions: Rows to repeat at top AND Columns to repeat at left. Wide sheets repeat their label columns with $A:$B.",
+whyWrong:[null,"Rows-at-top repeats horizontal headings; this task describes vertical label columns.","Freezing is a screen-only feature — printouts ignore it.","A header is margin text; it can't reproduce worksheet columns beside the data."]});
+
+Q({id:"1.3b-4", obj:"1.3b", cls:1, diff:1, type:"outcome",
+stem:"You double-click the boundary line just below the row 6 heading. What happens to row 6?",
+opts:["Its height AutoFits to the tallest entry in the row",
+"It is hidden",
+"It takes the default height of 15",
+"A new row is inserted below it"],
+ans:0,
+exp:"Double-clicking a row or column boundary is AutoFit — the size snaps to fit the largest content, same as Home > Format > AutoFit Row Height.",
+whyWrong:[null,"Hiding requires right-click > Hide or a zero height — never a double-click.","AutoFit fits content; it only lands on the default if the content happens to fit it.","Row insertion is a right-click or Home > Insert action, not a boundary double-click."]});
+
+Q({id:"1.3c-4", obj:"1.3c", cls:1, diff:2, type:"mc", trap:"typed-vs-code-header",
+stem:"A task reads: “Display the workbook's file name in the left header section of the Audit worksheet, so it stays correct if the file is renamed.” What do you insert?",
+opts:["The File Name element from the Header & Footer ribbon (it appears as &[File])",
+"The current file name typed as text",
+"The Sheet Name element &[Tab]",
+"The Page Number element &[Page]"],
+ans:0,
+exp:"Insert > Header & Footer > click the left section > File Name button. The &[File] element code always reflects the current name.",
+whyWrong:[null,"Typed text goes stale the moment the file is renamed — ‘stays correct’ demands the element code.","&[Tab] prints the worksheet's name, not the workbook file's.","&[Page] prints the page number — wrong element entirely."]});
+
+/* ---------- Class 3 extras (+15) ---------- */
+Q({id:"2.1a-4", obj:"2.1a", cls:3, diff:2, type:"mc",
+stem:"A task reads: “Make columns F:H exactly as wide as columns A:C without changing any data or formatting in F:H.” Which paste option does this?",
+opts:["Copy A:C, select F1, Paste Special > Column widths",
+"Copy A:C, select F1, Paste Special > Formats",
+"Copy A:C and paste normally over F:H",
+"Drag each column boundary to match by eye"],
+ans:0,
+exp:"Ctrl+Alt+V > Column widths transfers only the width settings — contents and formatting of the target stay untouched.",
+whyWrong:[null,"Formats brings fills, fonts, and number formats along — the task says change nothing but the widths.","A normal paste overwrites F:H's data with A:C's.","Eyeballing can't hit exact widths and isn't the feature being graded."]});
+
+Q({id:"2.1a-5", obj:"2.1a", cls:3, diff:2, type:"outcome",
+stem:"You copy E2:E10 (formulas) and use Paste Special > Values into G2:G10. A week later the source data feeding E2:E10 changes. What do G2:G10 show?",
+opts:["The original numbers from the day of the paste — values are frozen snapshots",
+"The updated results, same as E2:E10",
+"#REF! errors",
+"Blanks, because the link broke"],
+ans:0,
+exp:"Values pastes the numbers themselves with no formulas behind them — nothing links to the source, so later changes never touch G2:G10. That freeze is usually why the task asked for it.",
+whyWrong:[null,"Tracking the source is formula behavior — a normal paste would do that, Values doesn't.","No references exist in the pasted cells, so no reference errors are possible.","Values are permanent cell contents, not links that can break."]});
+
+Q({id:"2.1a-6", obj:"2.1a", cls:3, diff:2, type:"mc",
+stem:"A task reads: “Apply the appearance of B2:B10 to D2:D10 using the clipboard, without changing any values in D.” Which paste choice is correct after copying B2:B10?",
+opts:["Paste Special > Formats",
+"Paste Special > Values",
+"A regular Ctrl+V paste",
+"Paste Special > Transpose"],
+ans:0,
+exp:"Ctrl+Alt+V > Formats (formatting only) — fills, fonts, borders, and number formats land on D2:D10; the values there stay.",
+whyWrong:[null,"Values is the opposite half: data without the appearance.","A regular paste replaces D's values with B's.","Transpose reorients data — nothing to do with formatting."]});
+
+Q({id:"2.1b-4", obj:"2.1b", cls:3, diff:2, type:"mc",
+stem:"A task reads: “Fill A2:A21 with consecutive dates starting Monday 02-Mar, skipping Saturdays and Sundays.” What is the procedure?",
+opts:["Drag the fill handle, then choose Fill Weekdays from the Auto Fill Options button",
+"Drag the fill handle and accept the default",
+"Type every date by hand, checking a calendar",
+"Use Paste Special > Add with the value 1"],
+ans:0,
+exp:"Drag the date down, click the Auto Fill Options button that appears, choose Fill Weekdays — weekend dates are skipped. (Home > Fill > Series > Weekday is the dialog route.)",
+whyWrong:[null,"The default date fill includes every calendar day — Saturdays and Sundays too.","Manual typing ignores the fill feature the task is testing.","Paste Special Add is arithmetic on existing numbers, not a date series generator."]});
+
+Q({id:"2.1b-5", obj:"2.1b", cls:3, diff:3, type:"mc",
+stem:"A task reads: “Fill column B, starting at B2 with 5, increasing by 3, stopping at 92 — without dragging.” Which feature does exactly this?",
+opts:["Home > Fill > Series… with Step value 3 and Stop value 92",
+"Type 5 and 8, select both, double-click the fill handle",
+"Home > Fill > Down",
+"Enter =SEQUENCE(30) in B2"],
+ans:0,
+exp:"Home > Editing > Fill > Series…: Columns, Linear, Step value 3, Stop value 92 — the series fills and stops itself, no dragging, no counting rows.",
+whyWrong:[null,"A double-click fill runs as far as the neighboring column has data — it doesn't stop at a chosen value, and the task said no dragging-style handle work.","Fill Down copies B2 into cells you must pre-select — no step, no stop.","SEQUENCE with only rows counts 1,2,3…; matching the step and stop would need more arguments and a computed row count."]});
+
+Q({id:"2.1b-6", obj:"2.1b", cls:3, diff:2, type:"outcome",
+stem:"Cell A2 contains the text “Product 1”. You drag the fill handle down three cells. What appears in A3:A5?",
+opts:["Product 2, Product 3, Product 4",
+"Product 1, Product 1, Product 1",
+"Product 1.1, Product 1.2, Product 1.3",
+"Empty cells"],
+ans:0,
+exp:"Text ending in a number auto-fills as a series — the trailing number increments. (Auto Fill Options > Copy Cells would repeat it instead.)",
+whyWrong:[null,"Copying is what happens for plain text with no number, or when Copy Cells is chosen afterward.","Excel increments the whole trailing integer; it never appends decimals.","The fill handle always produces something — a series or copies."]});
+
+Q({id:"2.1c-4", obj:"2.1c", cls:3, diff:2, type:"mc",
+stem:"A task reads: “Insert four new columns to the left of column C of the Ledger worksheet in one operation.” What do you do?",
+opts:["Select column headings C:F, right-click, Insert",
+"Select column C and click Insert four times",
+"Select columns B:E, right-click, Insert",
+"Right-click column C and choose Insert Cells"],
+ans:0,
+exp:"Select as many columns as you want inserted, starting at the insertion point: C:F selected > Insert puts four new columns left of the old C.",
+whyWrong:[null,"Four separate inserts arrive at the same sheet but fail the ‘one operation’ requirement being graded.","Starting the selection at B inserts to the left of B — one column too far left.","Insert Cells triggers the shift dialog for a cell range, not whole columns."]});
+
+Q({id:"2.1c-5", obj:"2.1c", cls:3, diff:1, type:"outcome",
+stem:"You select row headings 5 through 7 (three full rows) and choose Delete. What happens to the data that was in row 8?",
+opts:["It moves up to row 5",
+"It stays in row 8",
+"It is deleted along with rows 5–7",
+"It moves down to row 11"],
+ans:0,
+exp:"Deleting whole rows closes the gap: everything below shifts up by the number of rows removed — old row 8 becomes row 5.",
+whyWrong:[null,"Rows below always shift up to fill deleted rows; only clearing contents leaves positions unchanged.","Only the selected rows 5–7 are removed.","Downward movement happens on INSERT, not delete."]});
+
+Q({id:"2.1c-6", obj:"2.1c", cls:3, diff:2, type:"mc",
+stem:"A task reads: “Insert two blank columns between the Name column (B) and the Region column (C).” Which selection sets up the one-step insert?",
+opts:["Select column headings C:D, then Insert",
+"Select column headings B:C, then Insert",
+"Select cell C1, then Insert",
+"Select column C, then Insert, then repeat once more"],
+ans:0,
+exp:"New columns appear to the LEFT of the selection, so selecting C:D and inserting places two blanks between B and the old C.",
+whyWrong:[null,"Selecting B:C inserts to the left of B — the blanks land before the Name column instead of after it.","A single cell triggers the Insert Cells shift dialog, not whole columns.","Two separate inserts work but the graded skill is doing it in one operation."]});
+
+Q({id:"2.1d-4", obj:"2.1d", cls:3, diff:2, type:"mc", trap:"shift-cells",
+stem:"Column B has one stray blank cell at B7 pushing the values below it out of line with their rows. The task: “Remove the blank cell so column B realigns, without touching the other columns.” What is correct?",
+opts:["Right-click B7 > Delete > Shift cells up",
+"Right-click row 7 heading > Delete",
+"Right-click B7 > Delete > Shift cells left",
+"Select B7 and press Delete"],
+ans:0,
+exp:"Delete… > Shift cells up removes just B7 and pulls the rest of column B up one — other columns keep their rows. This is the case where a CELL delete is right and a ROW delete is wrong.",
+whyWrong:[null,"Deleting the whole row removes A7, C7, D7… — the intact data in other columns the task said not to touch.","Shift cells left drags C7 into column B, misaligning row 7 across columns.","The Delete key just re-empties the already blank cell — nothing moves."]});
+
+Q({id:"2.1d-5", obj:"2.1d", cls:3, diff:2, type:"outcome", trap:"shift-cells",
+stem:"You right-click cell B2 and choose Insert > Shift cells down. Which statement describes the sheet afterward?",
+opts:["Column B's entries from row 2 downward each move down one row; every other column is unchanged",
+"All of row 2 moves down one row",
+"A new column appears left of B",
+"B2's old value is deleted"],
+ans:0,
+exp:"Cell-level inserts displace only the cells in their path: the new blank sits at B2 and the old B2, B3… slide down. Columns A and C never move.",
+whyWrong:[null,"Whole-row movement requires inserting a sheet ROW; a cell insert touches one column's cells only.","A new column comes from Insert on a column heading, or Shift cells right.","Nothing is deleted — the old value now lives in B3."]});
+
+Q({id:"2.1d-6", obj:"2.1d", cls:3, diff:2, type:"order", trap:"shift-cells",
+stem:"Put the steps in order for: “Delete cell C3 on the Log worksheet so the remaining values in column C move up.”",
+steps:["Right-click cell C3",
+"Choose Delete… from the context menu",
+"Select Shift cells up in the Delete dialog",
+"Click OK"],
+exp:"Right-click the cell > Delete… > Shift cells up > OK. The shift-direction choice inside the dialog is the graded decision — Shift cells left would misalign the row instead."});
+
+Q({id:"2.1e-4", obj:"2.1e", cls:3, diff:2, type:"outcome",
+stem:"B2:B10 contain =RANDBETWEEN(1,100) formulas. You type a value into D1, elsewhere on the sheet. What happens in B2:B10?",
+opts:["All nine cells display new random numbers",
+"Nothing — they only change when their own cells are edited",
+"They all show the same single number",
+"They turn into static values"],
+ans:0,
+exp:"RANDBETWEEN is volatile: it recalculates on EVERY worksheet change (and on F9). Expect the numbers to churn — and paste as Values if you ever need them frozen.",
+whyWrong:[null,"Volatility means any edit anywhere triggers recalculation — that's the defining behavior being tested.","Each formula draws independently; they don't synchronize.","They stay live formulas until someone replaces them with pasted values."]});
+
+Q({id:"2.1e-5", obj:"2.1e", cls:3, diff:1, type:"formula",
+stem:"A task reads: “In cell A2, generate the numbers 1 through 12 in a single column with one formula.” Enter the formula.",
+accept:["=sequence(12)","=sequence(12,1)","=sequence(12,1,1,1)"],
+show:["=SEQUENCE(12)","=SEQUENCE(12,1,1,1)"],
+exp:"=SEQUENCE(12) — columns, start, and step all default to 1, so twelve rows of 1–12 spill down from A2."});
+
+Q({id:"2.1e-6", obj:"2.1e", cls:3, diff:2, type:"outcome",
+stem:"D2 contains =RANDBETWEEN(1,6). Which set describes ALL values D2 can display?",
+opts:["The whole numbers 1, 2, 3, 4, 5, and 6",
+"The whole numbers 2, 3, 4, and 5 — the bounds are excluded",
+"Any decimal between 1 and 6",
+"The whole numbers 1 through 5 — the top is excluded"],
+ans:0,
+exp:"RANDBETWEEN(bottom, top) returns whole numbers with BOTH bounds inclusive — a fair die roll, 1 to 6.",
+whyWrong:[null,"Both arguments are inclusive; nothing is excluded.","RANDBETWEEN returns integers only — no decimals.","The top bound is included, not excluded."]});
+
+/* ---------- Class 4 extras (+3) ---------- */
+Q({id:"2.2a-4", obj:"2.2a", cls:4, diff:3, type:"outcome",
+stem:"A1:C1 contain Jan, Feb, Mar. You select A1:C1 and click Merge & Center, accepting the warning that appears. What survives in the merged cell?",
+opts:["Only “Jan” — merging keeps the upper-left value and discards the rest",
+"“JanFebMar” combined together",
+"All three values on separate lines",
+"Nothing — merging clears all contents"],
+ans:0,
+exp:"Merging keeps only the upper-left cell's value; Excel's warning says exactly that. If multiple values must be combined, that's a CONCAT/& task, not a merge.",
+whyWrong:[null,"Merging never concatenates — joining text is a formula job.","Multiple lines within a cell is Wrap Text or Alt+Enter behavior, and merge still wouldn't keep Feb and Mar.","The upper-left value survives; the other two are what's discarded."]});
+
+Q({id:"2.2d-5", obj:"2.2d", cls:4, diff:2, type:"mc", trap:"merge-vs-wrap",
+stem:"Column D must stay narrow, but the long department names in D2:D40 are cut off. The task: “Make the full names visible without widening the column, merging, or changing font size.” Which command?",
+opts:["Home > Wrap Text on D2:D40",
+"Merge each cell with the one beside it",
+"Home > Orientation > Vertical Text",
+"AutoFit Column Width"],
+ans:0,
+exp:"Wrap Text folds each name onto extra lines inside its own cell; rows grow taller and the column width stays put.",
+whyWrong:[null,"Merging changes sheet structure and swallows the neighboring cells — the task rules it out explicitly.","Vertical text rotates letters; long names become long vertical towers, not readable wrapped lines.","AutoFit widens the column — the one thing the task forbids."]});
+
+Q({id:"2.2h-5", obj:"2.2h", cls:4, diff:3, type:"outcome", trap:"clear-formats-vs-contents",
+stem:"C2:C20 display dates like 14-Feb-2026. You select them and run Home > Clear > Clear Formats. What do the cells show now?",
+opts:["Serial numbers such as 46067 — the underlying date values in General format",
+"The same dates, unchanged",
+"Empty cells",
+"Text reading “14-Feb-2026” that no longer sorts as dates"],
+ans:0,
+exp:"Dates ARE numbers wearing a date format. Clear Formats strips the costume: the values remain but display as raw serial numbers until a date format is reapplied.",
+whyWrong:[null,"The date FORMAT is precisely what was cleared — the display must change.","Clear Formats never removes values; that's Clear Contents.","The values stay numeric; nothing converts to text."]});
+
+/* ---------- Class 5 extras (+15) ---------- */
+Q({id:"2.3a-4", obj:"2.3a", cls:5, diff:2, type:"mc",
+stem:"Which of these names will Excel accept for a named range?",
+opts:["Rev_2026","Rev 2026","2026Rev","R2"],
+ans:0,
+exp:"Letters, digits, and underscores; no spaces; no leading digit; nothing that reads as a cell address. Rev_2026 passes every rule.",
+whyWrong:[null,"The space disqualifies it — underscores substitute for spaces.","Names cannot begin with a number.","R2 is a cell reference (column R, row 2), so Excel refuses it as a name."]});
+
+Q({id:"2.3a-5", obj:"2.3a", cls:5, diff:2, type:"mc",
+stem:"A task reads: “Review every defined name in the workbook and the range each one refers to.” Where do you look?",
+opts:["Formulas > Name Manager",
+"The Name Box dropdown",
+"File > Info > Properties",
+"Home > Find & Select > Go To Special"],
+ans:0,
+exp:"Formulas > Defined Names > Name Manager lists every name with its Refers To range, value, and scope — and hosts Edit and Delete.",
+whyWrong:[null,"The Name Box dropdown lists names for navigation but shows nothing about what each refers to.","Properties hold metadata like Title and Tags — no names.","Go To Special selects cells by content type, not by name definitions."]});
+
+Q({id:"2.3a-6", obj:"2.3a", cls:5, diff:2, type:"order",
+stem:"Put the steps in order for: “Define the name Quarter_Total for the range D2:D13 using the ribbon.”",
+steps:["Select the range D2:D13",
+"Open the Formulas tab",
+"Click Define Name in the Defined Names group",
+"Type Quarter_Total in the Name box of the dialog",
+"Click OK"],
+exp:"Select first so the dialog pre-fills Refers To, then Formulas > Define Name, type the name, OK. (The Name Box + Enter is the quick alternative.)"});
+
+Q({id:"2.3b-4", obj:"2.3b", cls:5, diff:1, type:"formula",
+stem:"A task reads: “In cell H2, display the highest value in the range named Scores.” Enter the formula.",
+accept:["=max(scores)"],
+show:["=MAX(Scores)"],
+exp:"=MAX(Scores) — a defined name slots into any function argument exactly like a range address."});
+
+Q({id:"2.3b-5", obj:"2.3b", cls:5, diff:2, type:"mc",
+stem:"A colleague asks why the task had you write =SUM(Sales) rather than =SUM(B2:B50). Which answer is right?",
+opts:["The name reads clearly and behaves absolutely — filling or copying the formula never shifts what it points to",
+"Named ranges calculate faster than cell references",
+"=SUM(B2:B50) is invalid once a name exists",
+"Names automatically include new rows typed below B50"],
+ans:0,
+exp:"Names document intent and are inherently absolute — no $ signs needed, no drift when filled. (That stability is why exams have you define them.)",
+whyWrong:[null,"Calculation speed is identical — the name is just a label for the same range.","Both forms stay valid; names never disable addresses.","A plain named range is fixed at B2:B50 — auto-growth is TABLE behavior, not a name's."]});
+
+Q({id:"2.3b-6", obj:"2.3b", cls:5, diff:2, type:"outcome",
+stem:"F1 contains =AVERAGE(Attendance), where Attendance refers to B2:B40. Using Name Manager, you edit the name so it refers to B2:B60. What happens to F1?",
+opts:["It immediately recalculates over B2:B60 — no formula edit needed",
+"It still averages B2:B40 until retyped",
+"It shows #NAME? until the workbook reopens",
+"It averages both ranges combined"],
+ans:0,
+exp:"Formulas reference the NAME, and the name now means B2:B60 — every formula using it updates instantly. Central redefinition is a key benefit of names.",
+whyWrong:[null,"The old range is gone from the definition; nothing caches it.","The name remains defined throughout — no error occurs.","The definition was replaced, not merged."]});
+
+Q({id:"2.4a-4", obj:"2.4a", cls:5, diff:2, type:"mc",
+stem:"A task reads: “In I2:I13, insert sparklines that show each month's net result as an up-block for profit and a down-block for loss.” Which sparkline type is described?",
+opts:["Win/Loss","Line","Column","Data Bars"],
+ans:0,
+exp:"Win/Loss sparklines show only the SIGN of each value — identical blocks up for positive, down for negative. Insert > Sparklines > Win/Loss.",
+whyWrong:[null,"A line sparkline plots the magnitudes as a trend — the task describes sign-only blocks.","Column sparklines scale bar heights to the values; Win/Loss deliberately doesn't.","Data Bars are conditional formatting inside the value cells, not a sparkline type."]});
+
+Q({id:"2.4a-5", obj:"2.4a", cls:5, diff:1, type:"mc",
+stem:"H2:H10 contain line sparklines. A task reads: “Change these sparklines to column sparklines.” What is the procedure?",
+opts:["Select the sparkline cells, then Sparkline ribbon > Type group > Column",
+"Delete them and insert new ones",
+"Home > Conditional Formatting > Data Bars",
+"Right-click > Format Cells > Fill"],
+ans:0,
+exp:"Select any sparkline in the group; the Sparkline contextual ribbon's Type group switches Line/Column/Win-Loss in place.",
+whyWrong:[null,"Recreating works but wastes time — the Type switch converts the existing group directly.","Data Bars are a different feature that formats the data cells themselves.","Format Cells styles the cell, not the sparkline object inside it."]});
+
+Q({id:"2.4a-6", obj:"2.4a", cls:5, diff:2, type:"outcome",
+stem:"H2:H10 were created together as one sparkline group. You select only H4 and change the sparkline color to orange. What happens?",
+opts:["All nine sparklines turn orange — formatting applies to the whole group",
+"Only H4 turns orange",
+"Excel asks whether to split the group",
+"Nothing happens until all nine are selected"],
+ans:0,
+exp:"Sparklines created in one operation form a group: type, style, and color changes hit every member. (Ungroup on the Sparkline ribbon separates them if needed.)",
+whyWrong:[null,"Individual formatting requires ungrouping first — grouped members change together.","No prompt appears; the group updates silently.","One selected member is enough — the group propagates the change."]});
+
+Q({id:"2.4b-4", obj:"2.4b", cls:5, diff:2, type:"mc",
+stem:"A task reads: “Format E2:E60 so cell backgrounds shade in a gradient from red for the lowest values through green for the highest.” Which conditional format?",
+opts:["Color Scales","Data Bars","Icon Sets","Highlight Cells Rules > Between"],
+ans:0,
+exp:"Conditional Formatting > Color Scales — a 2- or 3-color gradient mapped across the range's values (pick the red-to-green scale).",
+whyWrong:[null,"Data Bars vary bar LENGTH, not background color gradients.","Icon Sets add symbols; the task describes shading.","Between applies ONE format to a band of values — no gradient."]});
+
+Q({id:"2.4b-5", obj:"2.4b", cls:5, diff:2, type:"mc",
+stem:"A task reads: “Format the Status column so each cell shows a traffic-light symbol reflecting whether its value is high, middling, or low.” Which feature?",
+opts:["Conditional Formatting > Icon Sets",
+"Conditional Formatting > Color Scales",
+"Insert > Sparklines",
+"Cell Styles > Good / Neutral / Bad"],
+ans:0,
+exp:"Icon Sets bucket the range's values (thirds by default) and stamp each cell with a symbol — the traffic light is literally one of the sets.",
+whyWrong:[null,"Color Scales shade backgrounds; no symbols appear.","Sparklines are miniature charts of a data RANGE, not per-value indicators.","Cell styles are static — they can't respond to the value's size."]});
+
+Q({id:"2.4b-6", obj:"2.4b", cls:5, diff:2, type:"mc",
+stem:"A task reads: “Apply formatting that shades any cell in A2:A80 whose text includes the word Pending.” Which rule?",
+opts:["Highlight Cells Rules > Text that Contains… > Pending",
+"Highlight Cells Rules > Duplicate Values",
+"Top/Bottom Rules > Top 10%",
+"Data Bars"],
+ans:0,
+exp:"Conditional Formatting > Highlight Cells Rules > Text that Contains… — type Pending, pick the format. Substring matching on text is exactly this rule.",
+whyWrong:[null,"Duplicate Values flags repeats regardless of what the text says.","Top/Bottom rules rank numbers — meaningless for a text condition.","Data Bars need numeric values to scale against."]});
+
+Q({id:"2.4b-7", obj:"2.4b", cls:5, diff:3, type:"outcome",
+stem:"D2:D50 already carry a Data Bars rule. You now apply a Greater Than 400 highlight rule to the same range. What is the result?",
+opts:["Both rules are active at once — bars in every cell, plus the highlight fill on cells over 400",
+"The new rule replaces the Data Bars",
+"Excel rejects the second rule",
+"Only cells under 400 keep their bars"],
+ans:0,
+exp:"Conditional formatting rules STACK — applying a new rule never removes an old one. Rules coexist until you clear them (Clear Rules / Manage Rules).",
+whyWrong:[null,"Replacement never happens implicitly; you'd have to clear the old rule yourself.","Any number of rules can share a range.","The bar rule still covers every cell; the highlight simply adds on top for matches."]});
+
+Q({id:"2.4c-4", obj:"2.4c", cls:5, diff:2, type:"outcome",
+stem:"The Metrics sheet has three conditional formatting rules on different ranges. You run Conditional Formatting > Clear Rules > Clear Rules from Entire Sheet. What is the state of the sheet?",
+opts:["All rule-driven formatting disappears and no rules remain, but every cell's data and manual formatting are intact",
+"The formatting disappears and so do the values in the affected ranges",
+"The rules remain but stop displaying",
+"Only rules on the selected range were removed"],
+ans:0,
+exp:"Entire Sheet scope deletes every rule on the sheet. Data and any MANUAL formatting survive — only the conditional layer goes.",
+whyWrong:[null,"Clearing rules never touches cell contents.","The rules are deleted outright, not suppressed.","Selected-range scope is the OTHER command; Entire Sheet ignores the selection."]});
+
+Q({id:"2.4c-5", obj:"2.4c", cls:5, diff:2, type:"mc",
+stem:"C2:C50 have conditional Data Bars, and several cells also have a manually applied yellow fill. The task: “Remove the conditional formatting from C2:C50, keeping the yellow fills.” Which command?",
+opts:["Select C2:C50 > Conditional Formatting > Clear Rules > Clear Rules from Selected Cells",
+"Home > Clear > Clear Formats on C2:C50",
+"Delete the values in C2:C50",
+"Fill the cells white"],
+ans:0,
+exp:"Clear Rules removes only the conditional layer — manual fills are ordinary formatting and stay. That separation is the point of this task.",
+whyWrong:[null,"Clear Formats strips EVERYTHING, including the yellow fills the task says to keep.","The rule survives on the empty range and the yellow fills sit on empty cells — data gone for nothing.","Painting white adds more manual formatting and leaves the rule alive."]});
+
+/* ---------- Class 6 extras (+6) ---------- */
+Q({id:"3.1a-4", obj:"3.1a", cls:6, diff:1, type:"mc",
+stem:"Which keyboard shortcut converts the current data range into an Excel table?",
+opts:["Ctrl+T","Ctrl+1","Ctrl+K","Alt+F1"],
+ans:0,
+exp:"Ctrl+T opens the Create Table dialog (Insert > Table is the ribbon route) — then verify the range and the headers checkbox.",
+whyWrong:[null,"Ctrl+1 opens Format Cells.","Ctrl+K inserts a hyperlink.","Alt+F1 creates an embedded chart from the selection."]});
+
+Q({id:"3.1c-4", obj:"3.1c", cls:6, diff:3, type:"outcome",
+stem:"H1 contains =SUM(Sales[Amount]). The Sales table is then converted to a range with Convert to Range. What happens to the formula in H1?",
+opts:["It converts to an ordinary cell-range reference (like =SUM(C2:C50)) and keeps returning the same total",
+"It shows #NAME? because the table no longer exists",
+"It returns zero",
+"It keeps the text Sales[Amount] but stops calculating"],
+ans:0,
+exp:"Convert to Range rewrites structured references in existing formulas into plain cell references — totals keep working, but the auto-growing table behavior is gone.",
+whyWrong:[null,"No error occurs — Excel fixes the references up during conversion.","The referenced cells still hold their values; the total is unchanged.","The structured syntax doesn't linger; it is replaced at conversion time."]});
+
+Q({id:"3.2b-4", obj:"3.2b", cls:6, diff:2, type:"outcome",
+stem:"You uncheck Header Row in the Orders table's Table Style Options. What happens to the table?",
+opts:["The header row (with its filter buttons) disappears from view and the table's first visible row is data",
+"The header text moves into the first data row",
+"The table converts to a range",
+"Only the filter arrows disappear; the header text stays"],
+ans:0,
+exp:"Unchecking Header Row hides the entire header row — labels and filter buttons together. (Re-checking brings them back; hiding only the ARROWS is the separate Filter Button checkbox.)",
+whyWrong:[null,"The header names are retained internally and restored when re-checked — they don't become data.","Table Style Options never convert the table; that's Convert to Range.","Arrows-only removal is the Filter Button checkbox — the distinction being tested."]});
+
+Q({id:"3.2c-4", obj:"3.2c", cls:6, diff:2, type:"mc",
+stem:"A task reads: “In the Members table's total row, display how many names are listed in the Name column.” The Name column contains text. Which dropdown choice?",
+opts:["Count","Sum","Average","Max"],
+ans:0,
+exp:"The total-row dropdown's Count tallies the entries — the right summary for a text column (it writes SUBTOTAL 103 under the hood).",
+whyWrong:[null,"Sum over text returns 0 — names have no numeric total.","Averaging text is meaningless; the dropdown result would be an error or 0.","Max needs numeric values to compare."]});
+
+Q({id:"3.3a-4", obj:"3.3a", cls:6, diff:2, type:"mc",
+stem:"A task reads: “Show only the invoices in the Billing table dated in the current month.” Which filter path is the direct answer?",
+opts:["The Date column dropdown > Date Filters > This Month",
+"The Date column dropdown > check each date box for the month",
+"Sort the Date column newest to oldest",
+"Number Filters > Greater Than with the month's first day"],
+ans:0,
+exp:"Date Filters offer calendar-aware criteria — This Month, Last Week, Between… — that keep working as time moves on.",
+whyWrong:[null,"Hand-checking works once but misses dates added later and is not the criterion filter being graded.","Sorting orders rows; every other month remains visible.","Greater-than the 1st also passes NEXT month's invoices — the calendar filter handles the end boundary for you."]});
+
+Q({id:"3.3b-4", obj:"3.3b", cls:6, diff:3, type:"outcome",
+stem:"Two sorts of the same table: (A) level 1 Region A–Z, level 2 Amount largest-to-smallest; (B) level 1 Amount largest-to-smallest, level 2 Region A–Z. Do they produce the same row order?",
+opts:["No — levels apply top-down, so A groups by region first while B orders by amount first; the results differ",
+"Yes — the same two criteria always give the same order",
+"Yes, unless amounts repeat",
+"No — B is invalid because numbers can't be a first-level sort"],
+ans:0,
+exp:"Level order IS the sort logic: A yields regional blocks with amounts descending inside each; B yields one global amount ranking with region only breaking ties. Exam tasks name the order — build the levels to match.",
+whyWrong:[null,"Criteria are hierarchical, not commutative — swapping levels changes the outcome.","Repetition affects only tie-breaking; the primary orderings already differ.","Any column type can lead a sort; B is perfectly legal, just different."]});
+/* ============================================================
+   QUESTION BANK — v2 extras, part 2 (classes 7, 8, 9)
+   ============================================================ */
+
+/* ---------- Class 7 extras: 4.1a +12 ---------- */
+Q({id:"4.1a-5", obj:"4.1a", cls:7, diff:2, type:"formula", trap:"missing-absolute",
+stem:"The commission rate is in H1. A task reads: “In D2, calculate C2 multiplied by the rate in H1 so the formula can be filled down to D30.” Enter the formula.",
+accept:["=c2*$h$1","=$h$1*c2"],
+show:["=C2*$H$1"],
+exp:"=C2*$H$1 — the sale amount stays relative, the single rate cell gets locked with $ before filling."});
+
+Q({id:"4.1a-6", obj:"4.1a", cls:7, diff:2, type:"outcome",
+stem:"D1 contains =$B$2+C1. You fill it one cell to the right, into E1. What formula does E1 hold?",
+opts:["=$B$2+D1","=$C$2+D1","=$B$2+C1","=$B$3+C1"],
+ans:0,
+exp:"Filling right shifts each RELATIVE reference one column (C1→D1) while $B$2, fully locked, stays put. One reference moves, the other doesn't — that's the whole point of mixing them.",
+whyWrong:[null,"$B$2 is column- and row-locked; its column cannot slide to C.","C1 has no locks, so it must shift when filled across.","Rows only change when filling up or down — this fill went sideways."]});
+
+Q({id:"4.1a-7", obj:"4.1a", cls:7, diff:1, type:"mc",
+stem:"While editing a formula with the cursor in the reference A1, you press F4 once. What does the reference become?",
+opts:["$A$1","A$1","$A1","A1 stays unchanged"],
+ans:0,
+exp:"The F4 cycle starts by locking everything: A1 → $A$1 (then A$1, then $A1, then back to A1).",
+whyWrong:[null,"A$1 (row lock) is the SECOND press.","$A1 (column lock) is the third press.","F4 always changes the reference when the cursor touches one in edit mode."]});
+
+Q({id:"4.1a-8", obj:"4.1a", cls:7, diff:2, type:"mc",
+stem:"You need the mixed form $A1 (column locked, row free). Starting from plain A1 in edit mode, how many times do you press F4?",
+opts:["Three times","Once","Twice","Four times"],
+ans:0,
+exp:"A1 → $A$1 (1) → A$1 (2) → $A1 (3). Three presses reaches the column-locked form.",
+whyWrong:[null,"One press gives the fully absolute $A$1.","Two presses gives A$1 — the ROW-locked mixed form.","Four presses completes the cycle back to plain A1."]});
+
+Q({id:"4.1a-9", obj:"4.1a", cls:7, diff:2, type:"outcome",
+stem:"C2 contains =A$1*B2. You fill it down to C3 and C4. What formula is in C4?",
+opts:["=A$1*B4","=A$3*B4","=A$1*B2","=$A$1*B2"],
+ans:0,
+exp:"A$1's row is locked, so filling DOWN can't move it; B2 is fully relative and walks to B4. Row-locked references are built exactly for downward fills off a header row.",
+whyWrong:[null,"The $ before the 1 pins the row at 1 — it cannot become row 3.","B2 has no locks; two rows down it must read B4.","Filling never ADDS dollar signs; the reference forms are whatever was typed."]});
+
+Q({id:"4.1a-10", obj:"4.1a", cls:7, diff:3, type:"mc",
+stem:"Multiplication grid: factors sit in B1:F1 (row 1) and in A2:A10 (column A). A task reads: “Write one formula in B2 that can fill the whole block B2:F10 correctly.” Which formula?",
+opts:["=$A2*B$1","=A$2*$B1","=$A$2*$B$1","=A2*B1"],
+ans:0,
+exp:"=$A2*B$1: lock the COLUMN of the side factors ($A2 — always column A, row follows) and the ROW of the top factors (B$1 — always row 1, column follows). The classic two-mixed-references pattern.",
+whyWrong:[null,"The locks are on the wrong dimensions: A$2 pins the ROW of the column factor and $B1 pins the COLUMN of the row factor — filling breaks both.","Fully absolute references freeze the formula on A2 and B1 — every cell shows the same product.","With no locks, both references drift diagonally and the grid is garbage past the first cell."]});
+
+Q({id:"4.1a-11", obj:"4.1a", cls:7, diff:2, type:"outcome", trap:"missing-absolute",
+stem:"C2 contains =B2*$F$1, where F1 holds a tax rate. What happens to the formula when it is filled down to C10?",
+opts:["B2 walks down (B3, B4, … B10) while $F$1 stays fixed in every copy — each row uses its own amount and the shared rate",
+"Both references stay exactly as typed",
+"Both references walk down together",
+"$F$1 changes to $F$9 by row 10"],
+ans:0,
+exp:"That is the designed behavior: relative part moves, absolute part doesn't. This formula is the CORRECT version of the fill-down-with-a-rate scenario.",
+whyWrong:[null,"B2 is relative — it must move with the fill.","$F$1 is fully locked — it cannot move at all.","Dollar-signed rows never increment; that's what the $ prevents."]});
+
+Q({id:"4.1a-12", obj:"4.1a", cls:7, diff:1, type:"mc",
+stem:"Which reference form is completely unaffected no matter where the formula is filled or copied?",
+opts:["$A$1","A$1","$A1","A1"],
+ans:0,
+exp:"$A$1 locks both column and row — fully absolute, immovable under any fill or copy.",
+whyWrong:[null,"A$1 locks only the row; the column shifts when filled across.","$A1 locks only the column; the row shifts when filled down.","A1 is fully relative and shifts in both directions."]});
+
+Q({id:"4.1a-13", obj:"4.1a", cls:7, diff:2, type:"mc", trap:"missing-absolute",
+stem:"After filling =B2*F1 from C2 down to C20, every result below C2 shows 0 because F2:F20 are empty. A task reads: “Correct the formula in C2 so the fill works.” What is the fix?",
+opts:["Edit C2, put the cursor in F1, press F4 once to make it $F$1, then fill down again",
+"Copy the rate into F2:F20",
+"Retype the results by hand",
+"Change B2 to $B$2"],
+ans:0,
+exp:"The diagnosis: the rate reference walked off F1. The graded fix is anchoring it — F4 turns F1 into $F$1 — and refilling.",
+whyWrong:[null,"Duplicating the rate down column F pollutes the worksheet and dodges the reference skill the task tests.","Hand-typed values break the moment the rate or amounts change — the exam checks formulas, not numbers.","Locking B2 is backwards: the AMOUNT must walk row by row; it's the RATE that must not."]});
+
+Q({id:"4.1a-14", obj:"4.1a", cls:7, diff:3, type:"formula", trap:"missing-absolute",
+stem:"Total sales sit in B20. A task reads: “In C2, calculate B2's share of the total in B20 (B2 divided by B20), written so it can be filled down to C19.” Enter the formula.",
+accept:["=b2/$b$20"],
+show:["=B2/$B$20"],
+exp:"=B2/$B$20 — each row's amount stays relative; the single total cell is locked so the divisor never walks onto other cells."});
+
+Q({id:"4.1a-15", obj:"4.1a", cls:7, diff:3, type:"outcome",
+stem:"B1 contains =A1+10. You COPY B1 and paste it into D5. What formula lands in D5?",
+opts:["=C5+10","=A1+10","=A5+10","=C1+10"],
+ans:0,
+exp:"Copy/paste applies the same offset rules as filling: two columns right and four rows down moves the relative A1 to C5. Relative references encode ‘one cell to my left’, not a fixed address.",
+whyWrong:[null,"Staying at A1 would require $A$1 — copying shifts unlocked references.","A5 accounts for the rows but ignores the two-column move.","C1 accounts for the columns but ignores the four-row move."]});
+
+Q({id:"4.1a-16", obj:"4.1a", cls:7, diff:2, type:"mc",
+stem:"A task reads: “Adjust the reference to E2 in this formula so that filling ACROSS the row keeps reading column E, while filling DOWN still moves through E3, E4, and so on.” Which form?",
+opts:["$E2","E$2","$E$2","E2"],
+ans:0,
+exp:"$E2 — the $ locks the column at E; the unlocked row number still walks on downward fills. Match the lock to the direction that must freeze.",
+whyWrong:[null,"E$2 locks the ROW — filling across would drift to F$2, exactly what must not happen, while filling down would stick at row 2.","$E$2 also pins the row, so downward fills would keep reading E2 instead of E3, E4….","Plain E2 drifts to F2, G2… the moment it is filled across."]});
+
+/* ---------- Class 7 extras: 4.1b +11 ---------- */
+Q({id:"4.1b-4", obj:"4.1b", cls:7, diff:1, type:"formula",
+stem:"A task reads: “In cell J1, outside the Staff table, calculate the average of the table's Salary column.” Enter the formula.",
+accept:["=average(staff[salary])"],
+show:["=AVERAGE(Staff[Salary])"],
+exp:"=AVERAGE(Staff[Salary]) — TableName[ColumnName] from outside the table, auto-growing as rows are added."});
+
+Q({id:"4.1b-5", obj:"4.1b", cls:7, diff:2, type:"mc", trap:"structured-ref-context",
+stem:"Inside the Payroll table, a task reads: “In the Bonus column, calculate 10% of each row's Salary.” Which formula belongs in the Bonus column?",
+opts:["=[@Salary]*0.1",
+"=Payroll[Salary]*0.1",
+"=Salary*0.1",
+"=$B2*0.1"],
+ans:0,
+exp:"=[@Salary]*0.1 — the @ selects THIS row's Salary; entering it once fills the whole calculated column.",
+whyWrong:[null,"Payroll[Salary] is the whole column — inside the table that's the wrong granularity and misbehaves for a per-row result.","A bare Salary would need a defined name, which doesn't exist here.","Cell addresses work mechanically but the exam grades structured references inside table tasks."]});
+
+Q({id:"4.1b-6", obj:"4.1b", cls:7, diff:2, type:"outcome",
+stem:"You type =[@Price]*[@Qty] into the FIRST cell of the Invoices table's empty Total column and press Enter. What happens to the rest of the column?",
+opts:["Every row fills with the formula automatically — it becomes a calculated column",
+"Only the first cell holds the formula; the rest must be filled by hand",
+"The other rows show #VALUE! until edited",
+"The table adds a total row"],
+ans:0,
+exp:"Formulas entered in a table column propagate to the whole column instantly (calculated column) — and rows added later inherit it too.",
+whyWrong:[null,"Auto-fill is the table's defining convenience; manual filling is only for plain ranges.","No errors appear — each row computes with its own values.","The Total ROW is a checkbox feature, unrelated to entering a column formula."]});
+
+Q({id:"4.1b-7", obj:"4.1b", cls:7, diff:3, type:"mc", trap:"structured-ref-context",
+stem:"In H1, far outside the Sales table, a user types =[@Amount] and gets an error. Why?",
+opts:["The @ means “this row of the table” — outside the table there is no current table row for it to refer to",
+"Structured references only work in cell A1",
+"Amount is a reserved word",
+"The formula needs an equals sign"],
+ans:0,
+exp:"[@Column] is row-context syntax: valid inside the table where ‘the current row’ exists. From outside, reference the column as Sales[Amount] (and aggregate it, e.g. =SUM(Sales[Amount])).",
+whyWrong:[null,"Structured references work anywhere — but the @ form needs row context that only exists inside the table.","Column names aren't reserved words; the header text is fine.","The formula was typed with = — the error is contextual, not syntactic."]});
+
+Q({id:"4.1b-8", obj:"4.1b", cls:7, diff:2, type:"formula",
+stem:"A task reads: “In cell L1, count how many member names are entered in the Members table's Name column.” (Names are text.) Enter the formula.",
+accept:["=counta(members[name])"],
+show:["=COUNTA(Members[Name])"],
+exp:"=COUNTA(Members[Name]) — a structured reference works in any function, and text entries need the non-blank counter COUNTA, not COUNT."});
+
+Q({id:"4.1b-9", obj:"4.1b", cls:7, diff:1, type:"mc",
+stem:"What is the easiest reliable way to produce correct structured-reference syntax in a formula?",
+opts:["Type = and then click the table cells or drag the column — Excel writes the structured form for you",
+"Memorize the bracket rules and type everything",
+"Copy the syntax from another workbook",
+"Use the Name Box"],
+ans:0,
+exp:"Point-and-click builds [@Column] and Table[Column] automatically with perfect syntax — same as clicking cell references, and exam-safe.",
+whyWrong:[null,"Typing works but bracket typos are silent point-losers when clicking is available.","Other workbooks have other table and column names.","The Name Box navigates and defines names; it doesn't insert references into formulas."]});
+
+Q({id:"4.1b-10", obj:"4.1b", cls:7, diff:2, type:"outcome",
+stem:"K1 contains =SUM(Sales[Amount]). A user deletes three rows from the middle of the Sales table. What happens to K1?",
+opts:["It recalculates over the remaining rows — the structured reference tracks the table's current size",
+"It shows #REF! because rows it referenced are gone",
+"It keeps the old total",
+"It doubles the remaining rows"],
+ans:0,
+exp:"Sales[Amount] always means ‘the Amount column as it now stands’ — shrinking is tracked exactly like growing. Fixed ranges are what break on row deletion; structured references don't.",
+whyWrong:[null,"#REF! plagues formulas pointing at deleted CELLS; the column reference remains valid.","Nothing caches — the total drops by the deleted amounts immediately.","Deletion just removes values from the sum; nothing is double-counted."]});
+
+Q({id:"4.1b-11", obj:"4.1b", cls:7, diff:2, type:"mc",
+stem:"From a different worksheet in the same workbook, a task reads: “In B1, total the Qty column of the table named Orders.” Which formula is correct?",
+opts:["=SUM(Orders[Qty])",
+"=SUM(Sheet1!Orders[Qty])… only with the sheet name",
+"=SUM([@Qty])",
+"Table columns can't be referenced from another sheet"],
+ans:0,
+exp:"Table names are workbook-global: =SUM(Orders[Qty]) works from any sheet, no sheet prefix needed — another advantage the exam expects you to know.",
+whyWrong:[null,"A sheet prefix is unnecessary (and Excel strips it) — the table name alone identifies the data anywhere in the workbook.","[@Qty] is current-row syntax and has no row context on another sheet.","Cross-sheet use is precisely what table names make painless."]});
+
+Q({id:"4.1b-12", obj:"4.1b", cls:7, diff:2, type:"mc", trap:"structured-ref-context",
+stem:"What is the difference between =SUM(Sales[Amount]) and =[@Amount] in the Sales table's context?",
+opts:["Sales[Amount] is the entire column (usable anywhere); [@Amount] is one row's value, valid only inside the table",
+"They are interchangeable",
+"[@Amount] is the column; Sales[Amount] is one row",
+"Sales[Amount] only works in the total row"],
+ans:0,
+exp:"Column reference vs current-row reference — the core structured-reference distinction, and mixing them up either sums a whole column where one value was wanted or errors outside the table.",
+whyWrong:[null,"One is a whole column, the other a single row's cell — never interchangeable.","That's exactly reversed.","Sales[Amount] works in any formula anywhere in the workbook, not just totals."]});
+
+Q({id:"4.1b-13", obj:"4.1b", cls:7, diff:1, type:"formula",
+stem:"A task reads: “In cell N1, outside the Invoices table, display the largest value in the table's Total column.” Enter the formula.",
+accept:["=max(invoices[total])"],
+show:["=MAX(Invoices[Total])"],
+exp:"=MAX(Invoices[Total]) — structured references drop into MAX like any range, and keep working as the table grows."});
+
+Q({id:"4.1b-14", obj:"4.1b", cls:7, diff:2, type:"outcome",
+stem:"Formulas across the workbook use Sales[Amount]. Someone renames that column's header from Amount to Net. What happens to those formulas?",
+opts:["They update themselves to Sales[Net] and keep calculating",
+"They all break with #REF!",
+"They keep saying Amount and return zeros",
+"Renaming table columns is blocked while formulas reference them"],
+ans:0,
+exp:"Structured references follow header renames automatically — every dependent formula rewrites itself to Sales[Net]. One more resilience the exam credits tables for.",
+whyWrong:[null,"No errors — the rename propagates cleanly.","The old text doesn't linger; the references are updated in place.","Renaming is always allowed; the formulas adapt."]});
+
+/* ---------- Class 8 extras (+14) ---------- */
+Q({id:"4.2a-4", obj:"4.2a", cls:8, diff:1, type:"formula",
+stem:"A task reads: “In cell F2, display the lowest temperature recorded in D2:D40.” Enter the formula.",
+accept:["=min(d2:d40)"],
+show:["=MIN(D2:D40)"],
+exp:"=MIN(D2:D40) — ‘lowest/smallest’ is MIN; ‘highest/largest’ is MAX."});
+
+Q({id:"4.2a-5", obj:"4.2a", cls:8, diff:3, type:"outcome",
+stem:"B2:B11 hold 8 numbers summing to 400, plus 2 blank cells. What does =AVERAGE(B2:B11) return?",
+opts:["50 — the sum divided by the 8 numbers present",
+"40 — the sum divided by all 10 cells",
+"An error because of the blanks",
+"0"],
+ans:0,
+exp:"AVERAGE ignores blank cells entirely: 400 ÷ 8 = 50. (Blanks are skipped; a typed 0 would count.) Knowing the divisor is the tested detail.",
+whyWrong:[null,"Dividing by 10 would require the blanks to count — they don't; only a literal 0 would.","Blanks never error an aggregate; they're just skipped.","There are real numbers in the range; the average can't be 0."]});
+
+Q({id:"4.2a-6", obj:"4.2a", cls:8, diff:1, type:"mc",
+stem:"The cursor is in B15, directly beneath the numbers in B2:B14. You press Alt+=. What does Excel insert?",
+opts:["=SUM(B2:B14), with the range proposed automatically",
+"=AVERAGE(B2:B14)",
+"The total as a typed number",
+"A table with a total row"],
+ans:0,
+exp:"Alt+= is AutoSum: it writes =SUM() around the adjacent numeric block and waits for Enter to confirm.",
+whyWrong:[null,"AutoSum's default is SUM; other functions hide under the AutoSum dropdown arrow.","It inserts a live formula, never a static value.","Tables come from Ctrl+T — AutoSum just writes a formula."]});
+
+Q({id:"4.2b-5", obj:"4.2b", cls:8, diff:1, type:"formula",
+stem:"A task reads: “In cell G1, count how many numeric scores have been entered in C2:C60.” Enter the formula.",
+accept:["=count(c2:c60)"],
+show:["=COUNT(C2:C60)"],
+exp:"=COUNT(C2:C60) — for NUMERIC entries, COUNT is right; if the entries were text, COUNTA would be the answer."});
+
+Q({id:"4.2b-6", obj:"4.2b", cls:8, diff:3, type:"outcome", trap:"count-vs-counta",
+stem:"A2:A11 contain 10 delivery DATES. What does =COUNT(A2:A11) return?",
+opts:["10 — dates are stored as numbers, so COUNT counts them",
+"0 — dates aren't numbers",
+"An error",
+"10 only if the cells use the Short Date format"],
+ans:0,
+exp:"Dates are serial numbers wearing a date format, so COUNT includes them. The trap cuts the other way from text: names count 0, dates count fully.",
+whyWrong:[null,"Underneath the formatting a date IS a number — that's why date arithmetic works.","COUNT never errors on any content; it just skips non-numbers.","Formatting doesn't change what's stored — any date format still counts."]});
+
+Q({id:"4.2c-4", obj:"4.2c", cls:8, diff:2, type:"formula",
+stem:"A task reads: “In D2, display Received if B2 is not empty; otherwise display Missing.” Enter the formula (use the not-equal comparison with empty text).",
+accept:["=if(b2<>\"\",\"received\",\"missing\")"],
+show:["=IF(B2<>\"\",\"Received\",\"Missing\")"],
+exp:"=IF(B2<>\"\",\"Received\",\"Missing\") — <> is the not-equal operator, and \"\" is empty text; the TRUE branch comes first."});
+
+Q({id:"4.2c-5", obj:"4.2c", cls:8, diff:2, type:"outcome",
+stem:"E2 contains =IF(B2>100,\"High\",\"Low\") and B2 contains exactly 100. What does E2 display?",
+opts:["Low","High","100","An error"],
+ans:0,
+exp:"100 > 100 is FALSE, so the value_if_false branch returns Low. ‘Greater than’ excludes the boundary — writing >= is what includes it, and exams test the difference.",
+whyWrong:[null,"High needs the test TRUE, and 100 is not greater than itself.","IF returns one of its two outcome arguments, never the tested value.","The syntax is valid; boundary cases don't error, they just pick a branch."]});
+
+Q({id:"4.2c-6", obj:"4.2c", cls:8, diff:2, type:"mc",
+stem:"A task reads: “In F2, award a discount of 50 when the order total in A2 exceeds 500; otherwise the discount is 0.” Which formula matches?",
+opts:["=IF(A2>500,50,0)",
+"=IF(A2>=500,50,0)",
+"=IF(A2>500,\"50\",\"0\")",
+"=IF(50,A2>500,0)"],
+ans:0,
+exp:"‘Exceeds’ is strictly greater: =IF(A2>500,50,0), with unquoted numeric outcomes so the discount stays a usable number.",
+whyWrong:[null,">= wrongly awards the discount at exactly 500 — ‘exceeds’ excludes the boundary.","Quoting makes the results TEXT — downstream math on the discount column would misbehave.","The arguments are scrambled: the TEST comes first, then the two outcomes."]});
+
+Q({id:"4.2d-4", obj:"4.2d", cls:8, diff:1, type:"formula", trap:"spill-blocked",
+stem:"A task reads: “In F2, list the values of A2:A40 in ascending order, updating automatically as the data changes.” Enter the formula.",
+accept:["=sort(a2:a40)","=sort(a2:a40,1,1)","=sort(a2:a40,,1)","=sort(a2:a40,1)"],
+show:["=SORT(A2:A40)","=SORT(A2:A40,1,1)"],
+exp:"=SORT(A2:A40) — ascending is the default sort_order (1), so the bare call suffices. The result spills below F2."});
+
+Q({id:"4.2d-5", obj:"4.2d", cls:8, diff:2, type:"outcome",
+stem:"H2 contains =SORT(B2:B30,1,-1) spilling a descending list. A user edits one of the source values in column B. What happens in column H?",
+opts:["The spilled list re-sorts instantly to reflect the new value",
+"Nothing until the formula is re-entered",
+"H2 shows #SPILL!",
+"Only the changed value updates, possibly out of order"],
+ans:0,
+exp:"Dynamic arrays are live: the SORT result recomputes and re-orders on every source change. That standing freshness is why the task said ‘updating automatically’.",
+whyWrong:[null,"No re-entry is ever needed — recalculation is automatic.","#SPILL! only appears when the spill range is blocked by other content.","The whole array recomputes as a unit; it can't hold stale positions."]});
+
+Q({id:"4.2d-6", obj:"4.2d", cls:8, diff:2, type:"mc",
+stem:"D2 holds =SORT(A2:A20) spilling into D2:D20. A task requires changing the sort to descending. Where must the edit happen?",
+opts:["In D2 only — the top-left cell holds the one real formula; the ghosted cells below can't be edited",
+"In every cell D2:D20",
+"In D20, the last cell",
+"Anywhere in the spill range"],
+ans:0,
+exp:"A spilled range has exactly one formula, in its origin cell. Edit D2 to =SORT(A2:A20,1,-1); the rest re-spill. Clicking a ghost cell shows the formula grayed — Excel redirects you to the origin.",
+whyWrong:[null,"The lower cells contain no formulas — they're projections of D2's result.","D20 is a ghost cell; it can't be edited.","Attempting to edit a ghost cell doesn't change the array — only the origin cell accepts the edit."]});
+
+Q({id:"4.2e-4", obj:"4.2e", cls:8, diff:1, type:"formula",
+stem:"A task reads: “In K2, list each customer from B2:B90 exactly once, in the order they first appear.” Enter the formula.",
+accept:["=unique(b2:b90)"],
+show:["=UNIQUE(B2:B90)"],
+exp:"=UNIQUE(B2:B90) — duplicates drop out, first-appearance order is kept. (Wrap it in SORT only when the task says alphabetical.)"});
+
+Q({id:"4.2e-5", obj:"4.2e", cls:8, diff:2, type:"outcome",
+stem:"C2:C41 hold 40 region entries but only 6 distinct regions. You enter =UNIQUE(C2:C41) in F2. How many cells does the result occupy?",
+opts:["6 — one per distinct region, spilling F2:F7",
+"40 — one per source row",
+"1 — the count of distinct values",
+"36 — the duplicates only"],
+ans:0,
+exp:"UNIQUE returns each distinct value once: six regions, six spilled cells. The spill size tracks the distinct count, not the source size.",
+whyWrong:[null,"40 rows is the SOURCE; UNIQUE's whole job is collapsing them.","UNIQUE returns the values themselves, not how many there are.","The output is the distinct list, not the discarded repeats."]});
+
+Q({id:"4.2e-6", obj:"4.2e", cls:8, diff:3, type:"mc",
+stem:"A task reads: “In H2, list each product name from A2:A60 once, keeping the order in which products first appear in the data.” Which formula is correct?",
+opts:["=UNIQUE(A2:A60)",
+"=SORT(UNIQUE(A2:A60))",
+"=SORT(A2:A60)",
+"=UNIQUE(SORT(A2:A60,1,-1))"],
+ans:0,
+exp:"UNIQUE alone preserves first-appearance order. Adding SORT would REORDER alphabetically — wrong when the task explicitly asks for appearance order. Read which order the task wants.",
+whyWrong:[null,"SORT(UNIQUE()) alphabetizes — the task said keep the original appearance order.","SORT alone keeps every duplicate.","Sorting first destroys the appearance order before UNIQUE ever sees it."]});
+
+/* ---------- Class 9 extras: 4.3a +7 ---------- */
+Q({id:"4.3a-4", obj:"4.3a", cls:9, diff:1, type:"formula",
+stem:"A task reads: “In C2, display the two-letter region prefix at the start of the code in B2.” Enter the formula.",
+accept:["=left(b2,2)"],
+show:["=LEFT(B2,2)"],
+exp:"=LEFT(B2,2) — the first n characters from the left."});
+
+Q({id:"4.3a-5", obj:"4.3a", cls:9, diff:2, type:"formula",
+stem:"A task reads: “In D2, extract 3 characters from the SKU in A2, beginning at the 4th character.” Enter the formula.",
+accept:["=mid(a2,4,3)"],
+show:["=MID(A2,4,3)"],
+exp:"=MID(A2,4,3) — arguments in order: text, START position, then LENGTH."});
+
+Q({id:"4.3a-6", obj:"4.3a", cls:9, diff:2, type:"outcome",
+stem:"A2 contains 2026-Q3. What does =LEFT(A2,4) return?",
+opts:["2026","2026-","026-","Q3"],
+ans:0,
+exp:"The first four characters are 2, 0, 2, 6 → “2026” (returned as text, since LEFT always returns text).",
+whyWrong:[null,"The hyphen is the FIFTH character — n=4 stops before it.","LEFT starts at position 1, never position 2.","Q3 is at the right end — that's =RIGHT(A2,2)."]});
+
+Q({id:"4.3a-7", obj:"4.3a", cls:9, diff:2, type:"mc",
+stem:"A task reads: “In E2, display characters 3 through 5 of the code in A2.” Which formula is correct?",
+opts:["=MID(A2,3,3)","=MID(A2,3,5)","=MID(A2,5,3)","=LEFT(A2,5)"],
+ans:0,
+exp:"Positions 3, 4, 5 = three characters starting at position 3 → =MID(A2,3,3). Convert ‘through’ wording into start + count.",
+whyWrong:[null,"MID's third argument is a COUNT, not an end position — 5 there grabs characters 3–7.","Starting at 5 returns characters 5–7 — the wrong window.","LEFT(A2,5) returns characters 1–5, including the two the task excluded."]});
+
+Q({id:"4.3a-8", obj:"4.3a", cls:9, diff:1, type:"outcome",
+stem:"A2 contains INV-00457. What does =RIGHT(A2,3) return?",
+opts:["457","INV","004","-00457"],
+ans:0,
+exp:"The last three characters are 4, 5, 7 → “457”. RIGHT counts back from the end.",
+whyWrong:[null,"INV is the start of the string — that's LEFT territory.","004 sits in the middle — MID would be needed for that.","Six characters back is =RIGHT(A2,6), not 3."]});
+
+Q({id:"4.3a-9", obj:"4.3a", cls:9, diff:2, type:"outcome",
+stem:"A2 contains WAREHOUSE. What does =MID(A2,2,5) return?",
+opts:["AREHO","WAREH","REHOU","ARE"],
+ans:0,
+exp:"Start at position 2 (A) and take five characters: A-R-E-H-O. Start first, then count — reading the two numbers in the wrong order is the classic MID slip.",
+whyWrong:[null,"WAREH starts at position 1 — that's MID(A2,1,5) or LEFT(A2,5).","REHOU starts at position 3 — off by one on the start.","ARE is only three characters — the count argument says five."]});
+
+Q({id:"4.3a-10", obj:"4.3a", cls:9, diff:1, type:"formula",
+stem:"A task reads: “In F2, display the final two characters of the location code in C2.” Enter the formula.",
+accept:["=right(c2,2)"],
+show:["=RIGHT(C2,2)"],
+exp:"=RIGHT(C2,2) — the last n characters, counted from the end."});
+
+/* ---------- Class 9 extras: 4.3b +7 ---------- */
+Q({id:"4.3b-4", obj:"4.3b", cls:9, diff:1, type:"formula",
+stem:"A task reads: “In G2, display the email address from D2 entirely in lowercase letters.” Enter the formula.",
+accept:["=lower(d2)"],
+show:["=LOWER(D2)"],
+exp:"=LOWER(D2) — the lowercase counterpart of UPPER; the source cell is never altered."});
+
+Q({id:"4.3b-5", obj:"4.3b", cls:9, diff:1, type:"formula",
+stem:"A task reads: “In H2, display the number of characters in the product description in B2.” Enter the formula.",
+accept:["=len(b2)"],
+show:["=LEN(B2)"],
+exp:"=LEN(B2) — total character count, spaces included."});
+
+Q({id:"4.3b-6", obj:"4.3b", cls:9, diff:2, type:"outcome",
+stem:"A2 contains the text A1 B2. What does =LEN(A2) return?",
+opts:["5","4","2","6"],
+ans:0,
+exp:"A, 1, space, B, 2 — five characters. The space in the middle counts like any other character.",
+whyWrong:[null,"4 is the count with the space forgotten — the classic LEN miss.","2 counts only the letters — digits and spaces count too.","6 counts a character that isn't there."]});
+
+Q({id:"4.3b-7", obj:"4.3b", cls:9, diff:3, type:"mc",
+stem:"A task reads: “In C2, display OK when the SKU in A2 is exactly 8 characters long; otherwise display Check.” Which formula is correct?",
+opts:["=IF(LEN(A2)=8,\"OK\",\"Check\")",
+"=LEN(A2)=8",
+"=IF(A2=8,\"OK\",\"Check\")",
+"=COUNT(A2)=8"],
+ans:0,
+exp:"Nest LEN inside IF: the length feeds the comparison, and IF supplies the two text outcomes — inner function first, as always.",
+whyWrong:[null,"The bare comparison shows TRUE/FALSE, not the OK/Check texts the task specified.","That compares the SKU itself with the number 8, not its length.","COUNT tallies numeric cells in a range — it knows nothing about character counts."]});
+
+Q({id:"4.3b-8", obj:"4.3b", cls:9, diff:2, type:"outcome",
+stem:"A2 contains ab-12. What does =UPPER(A2) return?",
+opts:["AB-12","AB-IB","AB12","ab-12"],
+ans:0,
+exp:"UPPER converts letters only — digits and punctuation pass through unchanged: “AB-12”.",
+whyWrong:[null,"Digits are never re-mapped to letters.","The hyphen isn't removed — non-letters survive intact.","The letters DO convert; only non-letters stay as they are."]});
+
+Q({id:"4.3b-9", obj:"4.3b", cls:9, diff:2, type:"mc",
+stem:"A task reads: “In E2, show the name from C2 in capital letters.” A colleague worries this will overwrite C2. What actually happens?",
+opts:["Nothing changes in C2 — =UPPER(C2) returns the capitalized copy in E2, where the formula lives",
+"C2 converts to capitals as a side effect",
+"Both cells become capitals",
+"E2 shows an error unless C2 is first formatted as Text"],
+ans:0,
+exp:"Text functions never modify their source; results appear where the formula is. To truly replace the original you'd paste the result over it as values — a separate action.",
+whyWrong:[null,"Formulas cannot write into other cells — C2 is read, never written.","Only E2 shows the result; C2 is untouched.","No format prerequisite exists; UPPER accepts any text."]});
+
+Q({id:"4.3b-10", obj:"4.3b", cls:9, diff:1, type:"formula",
+stem:"A task reads: “In F2, display the department code from A2 in all capital letters.” Enter the formula.",
+accept:["=upper(a2)"],
+show:["=UPPER(A2)"],
+exp:"=UPPER(A2) — letters convert to capitals; digits and symbols pass through."});
+
+/* ---------- Class 9 extras: 4.3c +7 ---------- */
+Q({id:"4.3c-4", obj:"4.3c", cls:9, diff:2, type:"formula",
+stem:"A task reads: “In E2, combine the building code in A2 and the room number in B2 with a hyphen between them.” Enter the formula (two forms accepted).",
+accept:["=a2&\"-\"&b2","=concat(a2,\"-\",b2)"],
+show:["=A2&\"-\"&B2","=CONCAT(A2,\"-\",B2)"],
+exp:"=CONCAT(A2,\"-\",B2) or =A2&\"-\"&B2 — the hyphen is a quoted literal argument either way."});
+
+Q({id:"4.3c-5", obj:"4.3c", cls:9, diff:2, type:"outcome", trap:"concat-vs-textjoin",
+stem:"A2:A4 contain Ana, Ben, Cal. What does =CONCAT(A2:A4) return?",
+opts:["AnaBenCal","Ana Ben Cal","Ana, Ben, Cal","An error — CONCAT can't take a range"],
+ans:0,
+exp:"CONCAT accepts ranges but inserts NOTHING between values: “AnaBenCal”. Separators require TEXTJOIN — =TEXTJOIN(\", \",TRUE,A2:A4) gives “Ana, Ben, Cal”.",
+whyWrong:[null,"Spaces would have to come from somewhere — CONCAT adds no delimiter.","Commas likewise — that output is TEXTJOIN with \", \" as the delimiter.","Ranges are legal in CONCAT; the trap is what it does (or doesn't) put between values."]});
+
+Q({id:"4.3c-6", obj:"4.3c", cls:9, diff:2, type:"formula", trap:"concat-vs-textjoin",
+stem:"A task reads: “In G1, list the five team names in A2:A6 in one cell, separated by a comma and a space, skipping any blank cells.” Enter the formula.",
+accept:["=textjoin(\", \",true,a2:a6)"],
+show:["=TEXTJOIN(\", \",TRUE,A2:A6)"],
+exp:"=TEXTJOIN(\", \",TRUE,A2:A6) — delimiter first, then ignore_empty TRUE, then the range."});
+
+Q({id:"4.3c-7", obj:"4.3c", cls:9, diff:3, type:"outcome",
+stem:"C2:C5 contain Red, (blank), Blue, Green. What does =TEXTJOIN(\"-\",FALSE,C2:C5) return?",
+opts:["Red--Blue-Green","Red-Blue-Green","RedBlueGreen","An error"],
+ans:0,
+exp:"ignore_empty FALSE keeps the blank as a joined member, so its delimiters double up: Red--Blue-Green. TRUE is what collapses blanks — the argument the exam checks you understand.",
+whyWrong:[null,"The single-hyphen version is what TRUE produces by skipping the blank.","No delimiter at all would be CONCAT behavior.","Blanks are legal input either way; the setting only changes the output."]});
+
+Q({id:"4.3c-8", obj:"4.3c", cls:9, diff:1, type:"mc",
+stem:"Which formula is exactly equivalent to =CONCAT(A2,\" \",B2)?",
+opts:["=A2&\" \"&B2",
+"=A2+\" \"+B2",
+"=TEXTJOIN(A2,\" \",B2)",
+"=A2&B2"],
+ans:0,
+exp:"The & operator concatenates just like CONCAT — =A2&\" \"&B2 produces the identical result, and the exam accepts either.",
+whyWrong:[null,"+ is arithmetic; on text it throws #VALUE!.","TEXTJOIN's arguments are delimiter first, then ignore_empty — this call is scrambled.","Without the quoted space the two values run together."]});
+
+Q({id:"4.3c-9", obj:"4.3c", cls:9, diff:2, type:"formula",
+stem:"A task reads: “In D2, display the first three characters of the product code in A2, converted to lowercase.” Enter the formula.",
+accept:["=lower(left(a2,3))"],
+show:["=LOWER(LEFT(A2,3))"],
+exp:"=LOWER(LEFT(A2,3)) — LEFT extracts first, LOWER converts the result; the inner function always evaluates first."});
+
+Q({id:"4.3c-10", obj:"4.3c", cls:9, diff:3, type:"mc",
+stem:"First names are in A2, last names in B2. A task reads: “In C2, display the last name in capitals, then a comma and a space, then the first name — e.g. CHEN, Mia.” Which formula?",
+opts:["=UPPER(B2)&\", \"&A2",
+"=UPPER(A2)&\", \"&B2",
+"=UPPER(B2&\", \"&A2)",
+"=CONCAT(B2,A2)"],
+ans:0,
+exp:"=UPPER(B2)&\", \"&A2 — capitalize ONLY the last name, then join the literal \", \" and the untouched first name. Scope the UPPER to just the piece that needs it.",
+whyWrong:[null,"That capitalizes the FIRST name and puts it first — both requirements inverted.","Wrapping the whole join uppercases the first name too: CHEN, MIA.","No separator and no capitals — two requirements missed."]});
+/* ============================================================
    SHORTCUT DRILL DATA
    star = exam-critical set
    ============================================================ */
@@ -2565,21 +3460,52 @@ const SHORTCUTS = [
   {keys:"Ctrl+9 / Ctrl+0", does:"Hide selected rows / columns", scen:"Understand what Inspect Document may flag as hidden", star:false}
 ];
 /* ============================================================
-   ENGINE — state, persistence, quiz composition, mastery, mock
+   ENGINE — state (v2), migration, practice/quiz composition,
+   mastery, mock
    ============================================================ */
-const LS_KEY = "mo210-progress";
+const LS_KEY = "mo210-progress-v2";
+const LS_KEY_V1 = "mo210-progress";
 
 function defaultState(){
-  return { v:1, completed:{}, qstats:{}, mock:{attempts:[]} };
+  return { v:2, practice:{}, quizzes:{}, qstats:{}, mock:{attempts:[]} };
 }
+/* v1 -> v2: carry all attempt history, reasonings, review pool, and mock
+   results; a class whose old quiz was completed counts as having BOTH its
+   Guided Practice and its new Quiz completed, so no unlocks are lost. */
+function migrateV1(old){
+  const s = defaultState();
+  if(old && typeof old === "object"){
+    if(old.qstats && typeof old.qstats === "object") s.qstats = old.qstats;
+    if(old.mock && Array.isArray(old.mock.attempts)) s.mock = old.mock;
+    if(old.flash) s.flash = old.flash;
+    if(old.completed && typeof old.completed === "object"){
+      Object.keys(old.completed).forEach(k => {
+        const c = old.completed[k] || {};
+        s.practice[k] = { completed:true, score:c.score||0, total:c.total||0, at:c.at||Date.now(), servedIds:[], migrated:true };
+        s.quizzes[k]  = { completed:true, score:c.score||0, total:c.total||0, at:c.at||Date.now(), migrated:true };
+      });
+    }
+  }
+  return s;
+}
+function looksLikeV1(s){ return s && typeof s === "object" && s.completed && !s.practice && !s.quizzes; }
+
 function loadState(){
   try{
     const raw = localStorage.getItem(LS_KEY);
-    if(!raw) return defaultState();
-    const s = JSON.parse(raw);
-    if(!s || typeof s !== "object" || typeof s.qstats !== "object") return defaultState();
-    return Object.assign(defaultState(), s);
-  }catch(e){ return defaultState(); }
+    if(raw){
+      const s = JSON.parse(raw);
+      if(s && typeof s === "object" && typeof s.qstats === "object")
+        return Object.assign(defaultState(), s);
+    }
+    const rawV1 = localStorage.getItem(LS_KEY_V1);
+    if(rawV1){
+      const migrated = migrateV1(JSON.parse(rawV1));
+      try{ localStorage.setItem(LS_KEY, JSON.stringify(migrated)); }catch(e){}
+      return migrated;
+    }
+  }catch(e){}
+  return defaultState();
 }
 let state = loadState();
 function saveState(){
@@ -2593,6 +3519,7 @@ function qstat(qid){
   return s;
 }
 function attemptsOf(q){ const s = state.qstats[q.id]; return s ? s.attempts : 0; }
+function missesOf(q){ const s = state.qstats[q.id]; return s ? s.misses : 0; }
 
 function recordAnswer(q, correct){
   const s = qstat(q.id);
@@ -2620,8 +3547,13 @@ const byId = {};
 BANK.forEach(q => { byId[q.id] = q; });
 function domainOf(q){ return "D" + q.obj[0]; }
 function questionsForObj(objId){ return BANK.filter(q => q.obj === objId); }
-function classUnlocked(n){ return n === 1 || !!state.completed[n - 1]; }
-function mockUnlocked(){ return !!state.completed[10]; }
+
+/* unlock chain: class -> (lesson + practice) -> quiz -> next class */
+function classUnlocked(n){ return n === 1 || !!(state.quizzes[n - 1] && state.quizzes[n - 1].completed); }
+function practiceDone(n){ return !!(state.practice[n] && state.practice[n].completed); }
+function quizUnlocked(n){ return classUnlocked(n) && practiceDone(n); }
+function quizDone(n){ return !!(state.quizzes[n] && state.quizzes[n].completed); }
+function mockUnlocked(){ return quizDone(10); }
 
 /* ----- review pool: wrong-answered, fewer than 2 consecutive correct since ----- */
 function reviewPool(){
@@ -2635,37 +3567,10 @@ function reviewPool(){
   });
 }
 
-/* ----- quiz composition -----
-   6 new from current class + (class>1: 2 from previous class + up to 4 review) */
-function buildQuiz(cls){
-  const items = [];
-  const used = new Set();
-
-  const freshSorted = BANK.filter(q => q.cls === cls)
-    .sort((a, b) => {
-      const d = attemptsOf(a) - attemptsOf(b);
-      if(d !== 0) return d;
-      return Math.random() - 0.5;
-    });
-  shuffle(freshSorted.slice(0, 9)).slice(0, 6).forEach(q => {
-    if(!used.has(q.id)){ used.add(q.id); items.push({q, tag:"new"}); }
-  });
-
-  if(cls > 1){
-    const rev = reviewPool().filter(q => !used.has(q.id)).slice(0, 4);
-    const prevSorted = BANK.filter(q => q.cls === cls - 1 && !used.has(q.id) && !rev.some(r => r.id === q.id))
-      .sort((a, b) => attemptsOf(a) - attemptsOf(b));
-    shuffle(prevSorted.slice(0, 6)).slice(0, 2).forEach(q => {
-      used.add(q.id); items.push({q, tag:"prev"});
-    });
-    rev.forEach(q => { used.add(q.id); items.push({q, tag:"review"}); });
-  }
-
-  items.forEach(it => {
-    if(it.q.type === "mc" || it.q.type === "outcome") it.perm = shuffle([0,1,2,3]);
-    if(it.q.type === "order") it.scramble = shuffleUntilDifferent(it.q.steps.length);
-  });
-  return { cls, items, idx:0, correct:0, done:false };
+function decorateItem(it){
+  if(it.q.type === "mc" || it.q.type === "outcome") it.perm = shuffle([0,1,2,3]);
+  if(it.q.type === "order") it.scramble = shuffleUntilDifferent(it.q.steps.length);
+  return it;
 }
 function shuffleUntilDifferent(n){
   const base = Array.from({length:n}, (_, i) => i);
@@ -2675,13 +3580,103 @@ function shuffleUntilDifferent(n){
   return p;
 }
 
-function finishQuiz(quiz){
-  quiz.done = true;
-  state.completed[quiz.cls] = { score: quiz.correct, total: quiz.items.length, at: Date.now() };
+/* ----- GUIDED PRACTICE composition -----
+   20 questions: review pool capped at 6 (miss count, then recency),
+   the remainder new current-class items (unseen first). Class 1: no review. */
+const PRACTICE_LEN = 20;
+const PRACTICE_REVIEW_CAP = 6;
+function buildPractice(cls){
+  const items = [];
+  const used = new Set();
+
+  if(cls > 1){
+    reviewPool().slice(0, PRACTICE_REVIEW_CAP).forEach(q => {
+      used.add(q.id); items.push(decorateItem({q, tag:"review"}));
+    });
+  }
+  const need = PRACTICE_LEN - items.length;
+  const fresh = BANK.filter(q => q.cls === cls && !used.has(q.id))
+    .sort((a, b) => {
+      const d = attemptsOf(a) - attemptsOf(b);          // unseen first
+      if(d !== 0) return d;
+      return Math.random() - 0.5;
+    })
+    .slice(0, need);
+  shuffle(fresh).forEach(q => { used.add(q.id); items.push(decorateItem({q, tag:"new"})); });
+
+  // review items first would front-load; interleave lightly: shuffle all
+  const mixed = shuffle(items);
+  return { kind:"practice", cls, items: mixed, idx:0, correct:0, done:false,
+           phase:"answer", sel:null, input:"", seq:[] };
+}
+function finishPractice(p){
+  p.done = true;
+  state.practice[p.cls] = {
+    completed:true, score:p.correct, total:p.items.length, at:Date.now(),
+    servedIds: p.items.map(it => it.q.id)          // most recent run, feeds quiz sampling
+  };
   saveState();
 }
 
-/* ----- grading ----- */
+/* ----- CLASS QUIZ composition -----
+   10 questions: 8 current-class not in the most recent Guided Practice run
+   (prioritizing unseen, then previously missed), + 2 from the previous class.
+   Class 1: 10 current-class. Retakes resample with the same priorities. */
+const QUIZ_LEN = 10;
+function buildClassQuiz(cls){
+  const served = new Set((state.practice[cls] && state.practice[cls].servedIds) || []);
+  const wantCur = cls > 1 ? 8 : 10;
+  const rank = q => {
+    if(attemptsOf(q) === 0) return 0;                                // unseen first
+    const s = state.qstats[q.id];
+    if(s.misses > 0 && s.streak < 2) return 1;                       // then previously missed
+    return 2;
+  };
+  let pool = BANK.filter(q => q.cls === cls && !served.has(q.id));
+  if(pool.length < wantCur)                                          // safety: pad from served
+    pool = pool.concat(BANK.filter(q => q.cls === cls && served.has(q.id)));
+  const cur = pool.sort((a, b) => {
+    const d = rank(a) - rank(b);
+    if(d !== 0) return d;
+    return Math.random() - 0.5;
+  }).slice(0, wantCur);
+
+  let prev = [];
+  if(cls > 1){
+    prev = BANK.filter(q => q.cls === cls - 1 && !cur.some(c => c.id === q.id))
+      .sort((a, b) => {
+        const d = rank(a) - rank(b);
+        if(d !== 0) return d;
+        return Math.random() - 0.5;
+      }).slice(0, 2);
+  }
+  const tasks = shuffle(cur.map(q => ({q, tag:"new"})).concat(prev.map(q => ({q, tag:"prev"}))))
+    .map(it => { decorateItem(it); it.answer = null; it.seq = []; return it; });
+  return { kind:"quiz", cls, tasks, idx:0, submitted:false, result:null };
+}
+function gradeTask(t){
+  const q = t.q;
+  if(q.type === "formula") return t.answer != null && gradeFormula(q, t.answer);
+  if(q.type === "order") return Array.isArray(t.answer) && t.answer.length === q.steps.length && t.answer.every((v, i) => v === i);
+  return t.answer != null && t.answer === q.ans;   // answer holds the original option index
+}
+function submitClassQuiz(quiz){
+  if(quiz.submitted) return quiz.result;
+  quiz.submitted = true;
+  let right = 0;
+  quiz.tasks.forEach(t => {
+    const ok = gradeTask(t);
+    t.correctFlag = ok;
+    if(ok) right++;
+    recordAnswer(t.q, ok);      // misses (incl. unanswered) enter the review pool
+  });
+  quiz.result = { right, total: quiz.tasks.length, at: Date.now() };
+  state.quizzes[quiz.cls] = { completed:true, score:right, total:quiz.tasks.length, at:Date.now() };
+  saveState();
+  return quiz.result;
+}
+
+/* ----- grading (formula) ----- */
 function normFormula(s){
   let t = String(s || "").toLowerCase().replace(/\s+/g, "");
   t = t.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
@@ -2693,7 +3688,8 @@ function gradeFormula(q, input){
   return q.accept.some(a => normFormula(a) === n);
 }
 
-/* ----- mastery states ----- */
+/* ----- mastery states (fed by both Guided Practice and Quiz attempts,
+        since both record through recordAnswer/qstats) ----- */
 function objMastery(objId){
   const qs = questionsForObj(objId);
   const attempted = qs.filter(q => attemptsOf(q) > 0);
@@ -2729,7 +3725,7 @@ function domainAccuracy(){
   return acc;
 }
 
-/* ----- mock exam ----- */
+/* ----- mock exam (unchanged behavior) ----- */
 const MOCK_PLAN = { D1:9, D2:9, D3:4, D4:5, D5:5 };  // 32 total, proportional to official weights
 const MOCK_SIZES = [6,5,5,6,5,5];
 const MOCK_SCENARIOS = [
@@ -2761,12 +3757,6 @@ function buildMock(){
   });
   return { projects, proj:0, task:0, endsAt: Date.now() + 50*60*1000, submitted:false, result:null, timerId:null };
 }
-function gradeMockTask(t){
-  const q = t.q;
-  if(q.type === "formula") return t.answer != null && gradeFormula(q, t.answer);
-  if(q.type === "order") return Array.isArray(t.answer) && t.answer.length === q.steps.length && t.answer.every((v, i) => v === i);
-  return t.answer != null && t.answer === q.ans;   // answer stores original option index
-}
 function submitMock(mock){
   if(mock.submitted) return mock.result;
   mock.submitted = true;
@@ -2776,7 +3766,7 @@ function submitMock(mock){
   let right = 0, total = 0;
   mock.projects.forEach(p => p.tasks.forEach(t => {
     total++;
-    const ok = gradeMockTask(t);
+    const ok = gradeTask(t);
     t.correctFlag = ok;
     if(ok) right++;
     const d = domainOf(t.q);
@@ -2797,7 +3787,7 @@ function exportProgress(){
   const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "mo210-progress.json";
+  a.download = "mo210-progress-v2.json";
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
 }
@@ -2805,8 +3795,10 @@ function importProgress(file, onDone){
   const reader = new FileReader();
   reader.onload = () => {
     try{
-      const s = JSON.parse(reader.result);
-      if(!s || typeof s !== "object" || typeof s.qstats !== "object" || typeof s.completed !== "object")
+      let s = JSON.parse(reader.result);
+      if(looksLikeV1(s)) s = migrateV1(s);                     // v1 exports import via the same migration
+      if(!s || typeof s !== "object" || typeof s.qstats !== "object" ||
+         typeof s.practice !== "object" || typeof s.quizzes !== "object")
         throw new Error("Not a MO-210 progress file");
       state = Object.assign(defaultState(), s);
       saveState();
@@ -2817,11 +3809,12 @@ function importProgress(file, onDone){
 }
 function resetProgress(){
   state = defaultState();
-  try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY_V1); }catch(e){}
   saveState();
 }
 /* ============================================================
-   UI — tabs, classes/lessons, quiz flow, tracker, drill, cram, mock
+   UI — tabs, classes (lesson + guided practice + quiz),
+   tracker, drill (MC flashcards), cram, mock
    ============================================================ */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = sel => document.querySelector(sel);
@@ -2833,12 +3826,13 @@ const TABS = [
   {id:"cram",     label:"Cram Sheet"},
   {id:"mock",     label:"Mock Exam"}
 ];
-const app = { tab:"classes", view:"home", lessonCls:null, quiz:null, mock:null, flash:null,
-              drillFilter:"", drillStarOnly:false };
+const app = { tab:"classes", view:"home", lessonCls:null, practice:null, classQuiz:null,
+              mock:null, flash:null, drillFilter:"", drillStarOnly:false };
 
 function setTab(id){
   app.tab = id;
-  if(id === "classes") app.view = "home";
+  if(id === "classes" && app.view === "classQuiz" && !app.classQuiz) app.view = "home";
+  if(id === "classes" && app.view !== "lesson" && app.view !== "classQuiz") app.view = "home";
   render();
 }
 
@@ -2847,8 +3841,7 @@ function render(){
   const m = $("#main");
   if(app.tab === "classes"){
     if(app.view === "lesson") m.innerHTML = viewLesson(app.lessonCls);
-    else if(app.view === "quiz") m.innerHTML = viewQuiz();
-    else if(app.view === "quizResult") m.innerHTML = viewQuizResult();
+    else if(app.view === "classQuiz") m.innerHTML = viewClassQuiz();
     else m.innerHTML = viewHome();
   }
   else if(app.tab === "tracker") m.innerHTML = viewTracker();
@@ -2856,7 +3849,10 @@ function render(){
   else if(app.tab === "cram")    m.innerHTML = viewCram();
   else if(app.tab === "mock")    m.innerHTML = viewMock();
   wire();
-  window.scrollTo(0, 0);
+  const anchor = (app.tab === "classes" && app.view === "lesson" &&
+                  app.practice && app.practice.cls === app.lessonCls) ? $("#practiceAnchor") : null;
+  if(anchor) anchor.scrollIntoView({block:"start"});
+  else window.scrollTo(0, 0);
 }
 function renderTabbar(){
   $("#tabbar").innerHTML = TABS.map(t =>
@@ -2868,16 +3864,17 @@ function renderTabbar(){
 
 /* ================= CLASSES / HOME ================= */
 function viewHome(){
-  const done = CLASSES.filter(c => state.completed[c.n]).length;
+  const done = CLASSES.filter(c => quizDone(c.n)).length;
   let h = '<div class="card">'
     + "<h2>How the real exam works</h2>"
     + "<p><b>MO-210 (Microsoft Excel — Microsoft 365 Apps) is performance-based:</b> you complete real tasks in a live Excel session through Certiport. <b>50 minutes</b>, multiple projects each containing several tasks, scored on a <b>1000-point scale — 700 to pass</b>.</p>"
     + "<p>The critical quirk: <b>task instructions never name the command or function.</b> They describe outcomes — the exam says <i>“In cell B15, calculate the total attendance for all events,”</i> never “use the SUM function.” Every question here follows that convention, so you practice translating outcome language into the right feature. That translation <i>is</i> the exam.</p>"
     + '<p class="small muted">Domain weights: 1 Worksheets &amp; workbooks 25–30% · 2 Cells &amp; ranges 25–30% · 3 Tables 10–15% · 4 Formulas &amp; functions 15–20% · 5 Charts 15–20%</p>'
+    + '<p class="small muted">Each class = a lesson ending in <b>Guided Practice</b> (20 questions, immediate feedback) that unlocks the class <b>Quiz</b> (10 questions, feedback only at the end). Finishing the quiz unlocks the next class.</p>'
     + "</div>";
 
   h += '<div class="card tight"><div class="spread"><div style="flex:1;min-width:200px">'
-    + '<div class="small muted">Course progress — ' + done + ' of 10 classes completed</div>'
+    + '<div class="small muted">Course progress — ' + done + ' of 10 class quizzes completed</div>'
     + '<div class="progressbar" style="margin-top:.3rem"><div style="width:' + (done * 10) + '%"></div></div></div>'
     + '<div class="row">'
     + '<button class="small" id="btnExport">Export progress</button>'
@@ -2889,18 +3886,21 @@ function viewHome(){
   h += '<div class="classlist">';
   CLASSES.forEach(c => {
     const unlocked = classUnlocked(c.n);
-    const comp = state.completed[c.n];
-    const objs = c.groups.map(g => g).join(", ");
+    const pd = practiceDone(c.n), qd = quizDone(c.n);
     h += '<div class="classitem' + (unlocked ? "" : " locked") + '">'
       + '<div class="num">' + c.n + "</div>"
       + '<div class="grow"><h3>' + esc(c.title) + "</h3>"
-      + '<div class="small muted">Objectives ' + esc(objs) + "</div></div>";
-    if(comp) h += '<span class="badge done">Quiz done · ' + comp.score + "/" + comp.total + "</span>";
+      + '<div class="small muted">Objectives ' + esc(c.groups.join(", ")) + "</div></div>";
+    if(qd) h += '<span class="badge done">Quiz ' + state.quizzes[c.n].score + "/" + state.quizzes[c.n].total + "</span>";
+    else if(pd) h += '<span class="badge done">Practice done</span><span class="badge current">Quiz next</span>';
     else if(unlocked) h += '<span class="badge current">Up next</span>';
     else h += '<span class="badge locked">Locked</span>';
     if(unlocked){
-      h += '<button data-lesson="' + c.n + '">Lesson</button>'
-        + '<button class="primary" data-quiz="' + c.n + '">' + (comp ? "Retake quiz" : "Start quiz") + "</button>";
+      h += '<button data-lesson="' + c.n + '">Lesson &amp; Practice</button>';
+      if(quizUnlocked(c.n))
+        h += '<button class="primary" data-startquiz="' + c.n + '">' + (qd ? "Retake quiz" : "Take quiz") + "</button>";
+      else
+        h += '<button disabled title="Complete the Guided Practice first">Quiz locked</button>';
     }
     h += "</div>";
   });
@@ -2908,91 +3908,111 @@ function viewHome(){
   return h;
 }
 
+/* ================= LESSON + GUIDED PRACTICE ================= */
 function viewLesson(n){
   const c = CLASSES.find(x => x.n === n);
-  return '<div class="card lesson">'
+  let h = '<div class="card lesson">'
     + '<div class="spread"><h2>Class ' + n + ": " + esc(c.title) + "</h2>"
     + '<span class="badge obj">' + esc(c.groups.join(" · ")) + "</span></div>"
     + LESSONS[n]
-    + '<div class="row" style="margin-top:1rem">'
-    + '<button id="btnBack">Back to classes</button>'
-    + '<button class="primary" data-quiz="' + n + '">Start the Class ' + n + " quiz</button>"
-    + "</div></div>";
+    + "</div>";
+  h += '<div id="practiceAnchor"></div>' + viewPracticeSection(n);
+  return h;
 }
 
-/* ================= QUIZ ================= */
-function startQuiz(cls){
-  app.quiz = buildQuiz(cls);
-  app.quiz.phase = "answer";  // answer | correct | wrong | revealed
-  app.quiz.sel = null; app.quiz.input = ""; app.quiz.seq = [];
-  app.view = "quiz"; app.tab = "classes";
-  render();
+function viewPracticeSection(n){
+  const p = app.practice;
+  const active = p && p.cls === n;
+  if(!active){
+    const pd = practiceDone(n);
+    let h = '<div class="card"><h2>Guided Practice — 20 questions</h2>'
+      + "<p>Immediate feedback after every question. Correct answers are confirmed with the ribbon path or formula; a wrong answer asks for your reasoning (40+ characters) before the explanation unlocks."
+      + (n > 1 ? " Questions you have missed before are mixed in until you beat them twice in a row." : "") + "</p>";
+    if(pd) h += '<p><span class="badge done">Completed ' + state.practice[n].score + "/" + state.practice[n].total + "</span> You can rerun it — reruns resample.</p>";
+    h += '<div class="row"><button class="primary" data-startpractice="' + n + '">' + (pd ? "Rerun Guided Practice" : "Start Guided Practice") + "</button>";
+    if(quizUnlocked(n)) h += '<button data-startquiz="' + n + '">' + (quizDone(n) ? "Retake the Class " + n + " Quiz" : "Take the Class " + n + " Quiz") + "</button>";
+    h += '<button id="btnBack">Back to classes</button></div></div>';
+    return h;
+  }
+  if(p.done){
+    const pool = reviewPool().length;
+    let h = '<div class="card"><h2>Guided Practice complete</h2>'
+      + "<p>You answered <b>" + p.correct + " of " + p.items.length + "</b> correctly.</p>";
+    if(pool > 0) h += '<p class="small">' + pool + " question" + (pool === 1 ? "" : "s") + " in your review pool — they resurface in future Guided Practice runs until answered correctly twice in a row.</p>";
+    h += "<p>The <b>Class " + n + " Quiz</b> is now unlocked: 10 questions, no feedback until you submit.</p>"
+      + '<div class="row"><button class="primary" data-startquiz="' + n + '">Take the Class ' + n + " Quiz</button>"
+      + '<button data-startpractice="' + n + '">Rerun Guided Practice</button>'
+      + '<button id="btnBack">Back to classes</button></div></div>';
+    return h;
+  }
+  return viewPracticeQuestion(p);
 }
-function currentItem(){ return app.quiz.items[app.quiz.idx]; }
 
-function viewQuiz(){
-  const quiz = app.quiz, it = currentItem(), q = it.q;
-  const tagBadge = it.tag === "review" ? '<span class="badge trap">Review — you missed this before</span>'
-                 : it.tag === "prev"   ? '<span class="badge dom">From Class ' + q.cls + "</span>" : "";
+function currentItem(){ return app.practice.items[app.practice.idx]; }
+
+function viewPracticeQuestion(p){
+  const it = p.items[p.idx], q = it.q;
+  const tagBadge = it.tag === "review" ? '<span class="badge trap">Review — you missed this before</span>' : "";
   const typeLabel = {mc:"Task match", outcome:"Outcome prediction", formula:"Formula entry", order:"Step ordering"}[q.type];
   let h = '<div class="card qwrap">'
-    + '<div class="spread"><div class="row">'
+    + '<div class="spread"><div class="row"><h3 style="margin:0">Guided Practice</h3>'
     + '<span class="badge obj">' + esc(q.obj) + "</span>"
     + '<span class="badge dom">' + typeLabel + "</span>" + tagBadge
-    + '</div><span class="small muted">Question ' + (quiz.idx + 1) + " of " + quiz.items.length + "</span></div>"
+    + '</div><span class="small muted">Question ' + (p.idx + 1) + " of " + p.items.length + "</span></div>"
+    + '<div class="progressbar" style="margin:.4rem 0 .8rem"><div style="width:' + Math.round(p.idx / p.items.length * 100) + '%"></div></div>'
     + '<p class="stem">' + esc(q.stem) + "</p>";
 
-  const locked = quiz.phase !== "answer";
+  const locked = p.phase !== "answer";
   if(q.type === "mc" || q.type === "outcome"){
     h += '<div class="opts">';
     it.perm.forEach((orig, i) => {
       let cls2 = "";
       if(locked){
         if(orig === q.ans) cls2 = " correct";
-        else if(orig === quiz.sel) cls2 = " wrong";
-      } else if(orig === quiz.sel) { /* pressed state via aria */ }
-      h += '<button class="opt' + cls2 + '" data-opt="' + orig + '" aria-pressed="' + (quiz.sel === orig) + '"'
+        else if(orig === p.sel) cls2 = " wrong";
+      }
+      h += '<button class="opt' + cls2 + '" data-opt="' + orig + '" aria-pressed="' + (p.sel === orig) + '"'
         + (locked ? " disabled" : "") + '><span class="key">' + (i + 1) + "</span><span>" + esc(q.opts[orig]) + "</span></button>";
     });
     h += "</div>";
   }
   else if(q.type === "formula"){
-    h += '<input type="text" id="formulaInput" autocomplete="off" spellcheck="false" placeholder="Type the formula, e.g. =SUM(A1:A5)" value="' + esc(quiz.input) + '"' + (locked ? " disabled" : "") + ">";
+    h += '<input type="text" id="formulaInput" autocomplete="off" spellcheck="false" placeholder="Type the formula, e.g. =SUM(A1:A5)" value="' + esc(p.input) + '"' + (locked ? " disabled" : "") + ">";
     h += '<p class="kbdhint">Case and spacing don\'t matter; a missing leading = is tolerated.</p>';
   }
   else if(q.type === "order"){
-    h += '<p class="small muted">Click the steps in the order you would perform them.</p><div class="orderlist" id="orderPicked">';
-    quiz.seq.forEach((origIdx, i) => {
+    h += '<p class="small muted">Click the steps in the order you would perform them.</p><div class="orderlist">';
+    p.seq.forEach((origIdx, i) => {
       h += '<button disabled><span class="slot">' + (i + 1) + ".</span><span>" + esc(q.steps[origIdx]) + "</span></button>";
     });
-    h += '</div><div class="orderlist" id="orderRemaining">';
+    h += '</div><div class="orderlist">';
     it.scramble.forEach(origIdx => {
-      if(!quiz.seq.includes(origIdx))
+      if(!p.seq.includes(origIdx))
         h += '<button class="opt" data-step="' + origIdx + '"' + (locked ? " disabled" : "") + "><span>" + esc(q.steps[origIdx]) + "</span></button>";
     });
     h += "</div>";
-    if(!locked && quiz.seq.length > 0) h += '<button class="small" id="orderReset">Start the order over</button>';
+    if(!locked && p.seq.length > 0) h += '<button class="small" id="orderReset">Start the order over</button>';
   }
 
-  if(quiz.phase === "answer"){
+  if(p.phase === "answer"){
     const ready = (q.type === "formula") ? true
-                : (q.type === "order") ? quiz.seq.length === q.steps.length
-                : quiz.sel !== null;
+                : (q.type === "order") ? p.seq.length === q.steps.length
+                : p.sel !== null;
     h += '<div class="row" style="margin-top:.8rem"><button class="primary" id="primaryBtn"' + (ready ? "" : " disabled") + ">Submit</button></div>"
       + '<p class="kbdhint">Keys 1–' + (q.type === "order" ? q.steps.length : 4) + " pick · Enter submits</p>";
   }
-  else if(quiz.phase === "correct"){
+  else if(p.phase === "correct"){
     h += '<div class="feedback good"><b>Correct.</b> ' + esc(q.exp) + "</div>"
       + '<div class="row"><button class="primary" id="primaryBtn">Continue</button></div>';
   }
-  else if(quiz.phase === "wrong"){
+  else if(p.phase === "wrong"){
     h += '<div class="feedback bad"><b>Not correct.</b> Before I show you why: what was your reasoning?</div>'
       + '<textarea id="reasonBox" rows="3" placeholder="What made you choose that answer? (at least 40 characters)"></textarea>'
       + '<p class="small muted" id="reasonCount">0 / 40 characters</p>'
       + '<div class="row"><button class="primary" id="revealBtn" disabled>Reveal the explanation</button></div>';
   }
-  else if(quiz.phase === "revealed"){
-    h += explanationHtml(q, it, quiz.sel, quiz.input, quiz.seq)
+  else if(p.phase === "revealed"){
+    h += explanationHtml(q, it, p.sel, p.input, p.seq)
       + '<div class="row"><button class="primary" id="primaryBtn">Continue</button></div>';
   }
   h += "</div>";
@@ -3012,15 +4032,32 @@ function explanationHtml(q, it, sel, input, seq){
 
   h += '<div class="part"><h4>2 · Why your answer fails on the real exam</h4>';
   if(q.type === "mc" || q.type === "outcome"){
-    h += "<p><i>You chose:</i> " + esc(q.opts[sel]) + "</p><p>" + esc(q.whyWrong[sel] || "") + "</p>";
+    if(sel === null || sel === undefined)
+      h += "<p>No answer was recorded for this task. On the live exam an unattempted task scores zero — always submit your best translation of the outcome language.</p>";
+    else if(sel === q.ans)
+      h += "<p>You chose the correct option.</p>";
+    else
+      h += "<p><i>You chose:</i> " + esc(q.opts[sel]) + "</p><p>" + esc(q.whyWrong[sel] || "") + "</p>";
   } else if(q.type === "formula"){
-    h += "<p><i>You entered:</i> <code>" + esc(input || "(nothing)") + "</code></p>"
-      + "<p>After normalizing case and spacing it matches none of the accepted forms above. On the live exam the grader checks the cell's actual formula and result — a near-miss in arguments, argument order, or reference locking scores zero for the task.</p>";
+    const given = (input || "").trim();
+    if(!given)
+      h += "<p>No formula was entered. On the live exam an empty cell scores zero for the task.</p>";
+    else if(gradeFormula(q, given))
+      h += "<p>Your formula matched an accepted form.</p>";
+    else
+      h += "<p><i>You entered:</i> <code>" + esc(given) + "</code></p>"
+        + "<p>After normalizing case and spacing it matches none of the accepted forms above. On the live exam the grader checks the cell's actual formula and result — a near-miss in arguments, argument order, or reference locking scores zero for the task.</p>";
   } else if(q.type === "order"){
-    let div = -1;
-    for(let i = 0; i < q.steps.length; i++){ if(seq[i] !== i){ div = i; break; } }
-    h += "<p><i>Your order:</i></p><ol>" + seq.map(x => "<li>" + esc(q.steps[x]) + "</li>").join("") + "</ol>"
-      + "<p>Your sequence first diverges at step " + (div + 1) + ". In the live application, each step enables the next — done out of order, the dialog or command you need isn't available yet, or acts on the wrong selection.</p>";
+    if(!seq || seq.length === 0)
+      h += "<p>No ordering was recorded for this task.</p>";
+    else if(seq.length === q.steps.length && seq.every((v, i) => v === i))
+      h += "<p>Your sequence was correct.</p>";
+    else {
+      let div = -1;
+      for(let i = 0; i < q.steps.length; i++){ if(seq[i] !== i){ div = i; break; } }
+      h += "<p><i>Your order:</i></p><ol>" + seq.map(x => "<li>" + esc(q.steps[x]) + "</li>").join("") + "</ol>"
+        + "<p>Your sequence first diverges at step " + (div + 1) + ". In the live application, each step enables the next — done out of order, the dialog or command you need isn't available yet, or acts on the wrong selection.</p>";
+    }
   }
   h += "</div>";
 
@@ -3030,43 +4067,102 @@ function explanationHtml(q, it, sel, input, seq){
   return h + "</div>";
 }
 
-function submitCurrent(){
-  const quiz = app.quiz, it = currentItem(), q = it.q;
+function submitPractice(){
+  const p = app.practice, it = currentItem(), q = it.q;
   let correct;
-  if(q.type === "formula") correct = gradeFormula(q, quiz.input);
-  else if(q.type === "order") correct = quiz.seq.length === q.steps.length && quiz.seq.every((v, i) => v === i);
-  else correct = quiz.sel === q.ans;
+  if(q.type === "formula") correct = gradeFormula(q, p.input);
+  else if(q.type === "order") correct = p.seq.length === q.steps.length && p.seq.every((v, i) => v === i);
+  else correct = p.sel === q.ans;
   recordAnswer(q, correct);
-  quiz.phase = correct ? "correct" : "wrong";
+  p.phase = correct ? "correct" : "wrong";
   render();
 }
-function advanceQuiz(){
-  const quiz = app.quiz;
-  if(quiz.phase === "correct") quiz.correct++;
-  quiz.idx++;
-  quiz.sel = null; quiz.input = ""; quiz.seq = []; quiz.phase = "answer";
-  if(quiz.idx >= quiz.items.length){
-    finishQuiz(quiz);
-    app.view = "quizResult";
+function advancePractice(){
+  const p = app.practice;
+  if(p.phase === "correct") p.correct++;
+  p.idx++;
+  p.sel = null; p.input = ""; p.seq = []; p.phase = "answer";
+  if(p.idx >= p.items.length) finishPractice(p);
+  render();
+}
+
+/* ================= CLASS QUIZ (feedback only at the end) ================= */
+function startClassQuiz(cls){
+  app.classQuiz = buildClassQuiz(cls);
+  app.view = "classQuiz"; app.tab = "classes";
+  render();
+}
+function viewClassQuiz(){
+  const quiz = app.classQuiz;
+  if(quiz.submitted) return viewClassQuizResults();
+  const t = quiz.tasks[quiz.idx], q = t.q;
+  let h = '<div class="card tight"><div class="spread"><h2 style="margin:0">Class ' + quiz.cls + " Quiz</h2>"
+    + '<div class="row"><span class="small muted">No feedback until you submit</span>'
+    + '<button class="small danger" id="btnQuizSubmit">Submit quiz</button></div></div>'
+    + '<div class="tasknav" style="margin-top:.5rem">' + quiz.tasks.map((tt, i) => {
+        let cl = [];
+        if(i === quiz.idx) cl.push("current");
+        if(taskAnswered(tt)) cl.push("answered");
+        return '<button data-task="' + i + '" class="' + cl.join(" ") + '">' + (i + 1) + "</button>";
+      }).join("") + "</div></div>";
+
+  h += '<div class="card qwrap"><div class="spread"><span class="small muted">Question ' + (quiz.idx + 1) + " of " + quiz.tasks.length
+    + (t.tag === "prev" ? ' · <span class="badge dom">From Class ' + q.cls + "</span>" : "") + "</span></div>"
+    + '<p class="stem">' + esc(q.stem) + "</p>";
+
+  if(q.type === "mc" || q.type === "outcome"){
+    h += '<div class="opts">';
+    t.perm.forEach((orig, i) => {
+      h += '<button class="opt" data-opt="' + orig + '" aria-pressed="' + (t.answer === orig) + '"><span class="key">' + (i + 1) + "</span><span>" + esc(q.opts[orig]) + "</span></button>";
+    });
+    h += "</div>";
+  } else if(q.type === "formula"){
+    h += '<input type="text" id="formulaInput" autocomplete="off" spellcheck="false" placeholder="Type the formula" value="' + esc(t.answer || "") + '">';
+  } else if(q.type === "order"){
+    h += '<p class="small muted">Click the steps in order.</p><div class="orderlist">';
+    (t.seq || []).forEach((origIdx, i) => {
+      h += '<button disabled><span class="slot">' + (i + 1) + ".</span><span>" + esc(q.steps[origIdx]) + "</span></button>";
+    });
+    h += '</div><div class="orderlist">';
+    t.scramble.forEach(origIdx => {
+      if(!(t.seq || []).includes(origIdx))
+        h += '<button class="opt" data-step="' + origIdx + '"><span>' + esc(q.steps[origIdx]) + "</span></button>";
+    });
+    h += "</div>";
+    if((t.seq || []).length > 0) h += '<button class="small" id="orderReset">Start the order over</button>';
   }
-  render();
+  h += '<div class="spread" style="margin-top:.8rem"><button id="btnPrevTask">◀ Previous</button><button class="primary" id="btnNextTask">Next ▶</button></div>'
+    + '<p class="kbdhint">Answers save as you pick them; move freely between questions.</p></div>';
+  return h;
 }
-function viewQuizResult(){
-  const quiz = app.quiz;
+function viewClassQuizResults(){
+  const quiz = app.classQuiz, r = quiz.result;
   const next = CLASSES.find(c => c.n === quiz.cls + 1);
-  const pool = reviewPool().length;
-  let h = '<div class="card"><h2>Class ' + quiz.cls + " quiz complete</h2>"
-    + "<p>You answered <b>" + quiz.correct + " of " + quiz.items.length + "</b> correctly.</p>";
-  if(pool > 0) h += '<p class="small">' + pool + " question" + (pool === 1 ? "" : "s") + " in your review pool — they will reappear in upcoming quizzes until you answer each correctly twice in a row.</p>";
+  let h = '<div class="card"><h2>Class ' + quiz.cls + " Quiz — results</h2>"
+    + "<p>You scored <b>" + r.right + " of " + r.total + "</b>.</p>"
+    + '<p class="small muted">Every miss has been routed into your review pool and will resurface in the next class\'s Guided Practice.</p>';
   if(next) h += "<p>Class " + next.n + " (" + esc(next.title) + ") is now unlocked.</p>";
   else h += "<p>All ten classes are complete — the <b>Mock Exam</b> tab is unlocked.</p>";
-  h += '<div class="row"><button class="primary" id="btnBack">Back to classes</button></div></div>';
-  return h;
+  h += '<div class="row"><button class="primary" id="btnQuizClose">Back to classes</button>'
+    + '<button data-startquiz="' + quiz.cls + '">Retake this quiz</button></div></div>';
+
+  h += '<div class="card"><h2>Full review</h2>';
+  quiz.tasks.forEach((t, ti) => {
+    const q = t.q, ok = t.correctFlag;
+    h += '<div class="feedback ' + (ok ? "good" : "bad") + '"><b>Question ' + (ti + 1) + " · " + (ok ? "Correct" : (taskAnswered(t) ? "Incorrect" : "Not answered")) + "</b>"
+      + ' <span class="badge obj">' + esc(q.obj) + "</span>"
+      + '<p class="stem" style="margin:.4em 0">' + esc(q.stem) + "</p></div>";
+    h += explanationHtml(q, t,
+      (q.type === "mc" || q.type === "outcome") ? (t.answer !== null && t.answer !== undefined ? t.answer : null) : null,
+      q.type === "formula" ? (t.answer || "") : "",
+      q.type === "order" ? (t.answer || t.seq || []) : []);
+  });
+  return h + "</div>";
 }
 
 /* ================= TRACKER ================= */
 function viewTracker(){
-  let h = '<div class="card"><h2>Syllabus coverage</h2><p class="small muted">Every lettered objective of the official MO-210 objective domain, with your mastery state. Shaky = your most recent attempt was wrong. Mastered = every question answered, all with 2+ consecutive correct.</p></div>';
+  let h = '<div class="card"><h2>Syllabus coverage</h2><p class="small muted">Every lettered objective of the official MO-210 objective domain, with your mastery state computed from all attempts — Guided Practice, class Quizzes, and Mock Exams alike. Shaky = your most recent attempt was wrong. Mastered = every question answered, all with 2+ consecutive correct.</p></div>';
   h += '<div class="card tree">';
   SYLLABUS.forEach(d => {
     const st = domainStats(d);
@@ -3107,56 +4203,116 @@ function viewDrill(){
   h += "</table></div></div>";
   return h;
 }
+
+/* ----- MC flashcards: 4 options on the front, selection flips + auto-marks ----- */
+const CONFUSABLE_GROUPS = [
+  ["Ctrl+G or F5","Ctrl+F","Ctrl+H"],
+  ["Ctrl+1","Ctrl+Alt+V","Ctrl+T","Ctrl+K"],
+  ["F11","Alt+F1","F4","F2","Shift+F2"],
+  ["Ctrl+D","Ctrl+R","Ctrl+C / Ctrl+X / Ctrl+V","Ctrl+Enter"],
+  ["Alt+=","Alt+Enter"],
+  ["Ctrl+`","Ctrl+;"],
+  ["Ctrl+Shift+Arrow","Ctrl+Home / Ctrl+End","Ctrl+Space / Shift+Space","Ctrl+A"],
+  ["Ctrl+Shift+%","Ctrl+Shift+$","Ctrl+Shift+L"],
+  ["Ctrl+B / Ctrl+I / Ctrl+U","Ctrl+Z / Ctrl+Y"],
+  ["Ctrl+Page Down / Page Up","Ctrl+9 / Ctrl+0"]
+];
+function confusablesFor(keys){
+  const g = CONFUSABLE_GROUPS.find(g => g.includes(keys));
+  return g ? g.filter(k => k !== keys) : [];
+}
+function makeFlashCard(s, dir, base){
+  // distractors: confusable neighbors first, then random others from the deck
+  const neighborKeys = confusablesFor(s.keys);
+  const neighbors = base.filter(o => o !== s && neighborKeys.includes(o.keys));
+  const others = shuffle(base.filter(o => o !== s && !neighborKeys.includes(o.keys)));
+  const distractors = shuffle(neighbors).concat(others).slice(0, 3);
+  const options = shuffle([s].concat(distractors));
+  return { s, dir, options, ans: options.indexOf(s) };
+}
 function startFlash(){
   const base = SHORTCUTS.filter(s => !app.drillStarOnly || s.star);
-  const dirA = shuffle(base).map(s => ({s, dir:0}));   // task language -> keystroke
-  const dirB = shuffle(base).map(s => ({s, dir:1}));   // keystroke -> task language
-  app.flash = { deck: dirA.concat(dirB), pos:0, flipped:false, seen:0, missed:0, requeued:0 };
+  const dirA = shuffle(base).map(s => makeFlashCard(s, 0, base));   // task language -> keystroke
+  const dirB = shuffle(base).map(s => makeFlashCard(s, 1, base));   // keystroke -> scenario
+  app.flash = { deck: dirA.concat(dirB), pos:0, flipped:false, sel:null, wasCorrect:false,
+                seen:0, missed:0, requeued:0 };
   render();
 }
 function viewFlash(){
   const fl = app.flash;
   if(fl.pos >= fl.deck.length){
-    return '<div class="card"><h2>Flashcards done</h2><p>' + fl.seen + " cards reviewed, " + fl.missed
-      + " missed (missed cards were re-queued sooner and reviewed again).</p>"
+    return '<div class="card"><h2>Flashcards done</h2><p>' + fl.seen + " cards answered, " + fl.missed
+      + " missed (missed cards were re-queued sooner and shown again).</p>"
       + '<div class="row"><button class="primary" id="btnFlashRestart">Run the deck again</button>'
       + '<button id="btnFlashExit">Back to the table</button></div></div>';
   }
   const c = fl.deck[fl.pos];
-  const frontLabel = c.dir === 0 ? "Exam task language — what do you press?" : "Keystroke — what task is this for?";
+  const frontLabel = c.dir === 0 ? "Exam task — which keystroke?" : "Keystroke — which exam task is it for?";
   const front = c.dir === 0 ? c.s.scen : c.s.keys;
-  const back = c.dir === 0 ? c.s.keys + " — " + c.s.does : c.s.scen + " (" + c.s.does + ")";
-  let h = '<div class="card"><div class="spread"><h2>Flashcards</h2><span class="small muted">Card ' + (fl.pos + 1) + " of " + fl.deck.length + "</span></div>"
-    + '<div class="flashcard" id="flashCard" tabindex="0"><span class="side-label">' + esc(frontLabel) + "</span>"
-    + '<div class="content">' + (fl.flipped ? "<kbd>" + esc(back) + "</kbd>" : esc(front)) + "</div>"
-    + '<span class="small muted">' + (fl.flipped ? "Mark yourself honestly below" : "Click or press Space to flip") + "</span></div>";
-  if(fl.flipped){
-    h += '<div class="row" style="margin-top:.8rem"><button id="flashMiss">Missed it</button>'
-      + '<button class="primary" id="flashHit">Got it</button></div>';
+  let h = '<div class="card"><div class="spread"><h2>Flashcards</h2><span class="small muted">Card ' + (fl.pos + 1) + " of " + fl.deck.length + "</span></div>";
+
+  if(!fl.flipped){
+    h += '<div class="flashcard" id="flashCard" tabindex="0"><span class="side-label">' + esc(frontLabel) + "</span>"
+      + '<div class="content">' + (c.dir === 0 ? esc(front) : "<kbd>" + esc(front) + "</kbd>") + "</div>"
+      + '<span class="small muted">Pick an option — or flip without answering (counts as a miss)</span></div>'
+      + '<div class="opts" style="margin-top:.8rem">';
+    c.options.forEach((o, i) => {
+      const label = c.dir === 0 ? o.keys : o.scen;
+      h += '<button class="opt" data-flashopt="' + i + '"><span class="key">' + (i + 1) + "</span><span>"
+        + (c.dir === 0 ? "<kbd>" + esc(label) + "</kbd>" : esc(label)) + "</span></button>";
+    });
+    h += "</div>"
+      + '<div class="row" style="margin-top:.8rem"><button class="small" id="flashFlip">Flip without answering</button>'
+      + '<button class="small" id="btnFlashExit">Exit flashcards</button></div>'
+      + '<p class="kbdhint">Keys 1–4 answer · Space flips (miss)</p>';
+  } else {
+    const verdict = fl.sel === null
+      ? '<span class="badge m-shaky">Flipped without answering — marked as a miss</span>'
+      : (fl.wasCorrect ? '<span class="badge done">Your pick was right</span>'
+                       : '<span class="badge m-shaky">Your pick: ' + esc(fl.sel === null ? "" : (c.dir === 0 ? c.options[fl.sel].keys : c.options[fl.sel].scen)) + " — not it</span>");
+    h += '<div class="flashcard" id="flashCard" tabindex="0"><span class="side-label">Answer</span>'
+      + '<div class="content"><kbd>' + esc(c.s.keys) + "</kbd> — " + esc(c.s.does) + "</div>"
+      + '<span class="small">' + verdict + "</span>"
+      + '<span class="small muted">' + esc(c.s.scen) + "</span></div>"
+      + '<div class="row" style="margin-top:.8rem"><button class="primary" id="flashNext">Continue</button>'
+      + '<button class="small" id="btnFlashExit">Exit flashcards</button></div>'
+      + '<p class="kbdhint">Enter continues</p>';
   }
-  h += '<div class="row" style="margin-top:.8rem"><button class="small" id="btnFlashExit">Exit flashcards</button></div></div>';
-  return h;
+  return h + "</div>";
 }
-function flashMark(hit){
+function flashSelect(i){
+  const fl = app.flash, c = fl.deck[fl.pos];
+  fl.sel = i;
+  fl.wasCorrect = (i === c.ans);
+  fl.flipped = true;
+  render();
+}
+function flashFlipNoAnswer(){
   const fl = app.flash;
+  fl.sel = null;
+  fl.wasCorrect = false;   // flipping without selecting counts as a miss
+  fl.flipped = true;
+  render();
+}
+function flashAdvance(){
+  const fl = app.flash, c = fl.deck[fl.pos];
   fl.seen++;
-  if(!hit){
+  if(!fl.wasCorrect){
     fl.missed++;
-    const card = fl.deck[fl.pos];
-    const insertAt = Math.min(fl.pos + 3, fl.deck.length);   // misses repeat sooner
-    fl.deck.splice(insertAt, 0, card);
+    const requeue = makeFlashCard(c.s, c.dir, SHORTCUTS.filter(s => !app.drillStarOnly || s.star));
+    fl.deck.splice(Math.min(fl.pos + 3, fl.deck.length), 0, requeue);   // misses repeat sooner
     fl.requeued++;
   }
-  fl.pos++; fl.flipped = false;
+  fl.pos++; fl.flipped = false; fl.sel = null; fl.wasCorrect = false;
   render();
 }
 
 /* ================= CRAM SHEET ================= */
 function viewCram(){
-  const doneClasses = CLASSES.filter(c => state.completed[c.n]);
-  let h = '<div class="card"><h2>Cram sheet</h2><p class="small muted">Auto-built from the classes you have completed: the main points per objective, the traps you personally hit (with your own reasoning quoted back), and your weakest domain.</p></div>';
+  const doneClasses = CLASSES.filter(c => practiceDone(c.n) || quizDone(c.n));
+  let h = '<div class="card"><h2>Cram sheet</h2><p class="small muted">Auto-built from the classes you have worked through: the main points per objective, the traps you personally hit in Guided Practice or Quizzes (with your own reasoning quoted back where you typed one), and your weakest domain.</p></div>';
   if(doneClasses.length === 0)
-    return h + '<div class="card"><p>Nothing here yet — complete a class quiz and this page builds itself.</p></div>';
+    return h + '<div class="card"><p>Nothing here yet — complete a class\'s Guided Practice and this page builds itself.</p></div>';
 
   doneClasses.forEach(c => {
     h += '<div class="card"><h3>Class ' + c.n + " — " + esc(c.title) + "</h3><ul>";
@@ -3169,7 +4325,7 @@ function viewCram(){
     h += "</ul></div>";
   });
 
-  // traps the user personally fell for, with their typed reasoning
+  // traps the user personally fell for (practice AND quiz misses; quiz misses carry no typed reasoning)
   const hits = [];
   BANK.forEach(q => {
     const s = state.qstats[q.id];
@@ -3179,9 +4335,8 @@ function viewCram(){
     }
   });
   h += '<div class="card"><h3>Traps you personally hit</h3>';
-  if(hits.length === 0) h += "<p>None recorded yet. When a quiz answer trips a named trap, it lands here with your own explanation of what you were thinking.</p>";
+  if(hits.length === 0) h += "<p>None recorded yet. When an answer trips a named trap — in Guided Practice or in a Quiz — it lands here.</p>";
   else {
-    const seen = {};
     hits.sort((a, b) => b.misses - a.misses).forEach(hit => {
       h += '<div style="margin-bottom:.9em"><span class="badge trap">' + esc(hit.trap) + "</span> "
         + (hit.cleared ? '<span class="badge done">since cleared</span> ' : "")
@@ -3189,8 +4344,9 @@ function viewCram(){
         + '<p class="small" style="margin:.3em 0">' + esc(TRAPS[hit.trap]) + "</p>";
       if(hit.reason && hit.reason.text)
         h += '<p class="small muted" style="border-left:3px solid var(--line);padding-left:.7em">Your reasoning at the time: “' + esc(hit.reason.text) + "”</p>";
+      else
+        h += '<p class="small muted">Missed in a quiz or mock — no typed reasoning recorded.</p>';
       h += "</div>";
-      seen[hit.trap] = true;
     });
   }
   h += "</div>";
@@ -3220,7 +4376,7 @@ function viewCram(){
 /* ================= MOCK EXAM ================= */
 function viewMock(){
   if(!mockUnlocked() && !app.mock)
-    return '<div class="card"><h2>Mock exam</h2><p><span class="badge locked">Locked</span> The mock exam unlocks after you complete the Class 10 quiz. It mirrors the real thing: 6 projects, 32 tasks, 50 minutes, 1000-point scale with 700 to pass.</p></div>';
+    return '<div class="card"><h2>Mock exam</h2><p><span class="badge locked">Locked</span> The mock exam unlocks after you complete the Class 10 Quiz. It mirrors the real thing: 6 projects, 32 tasks, 50 minutes, 1000-point scale with 700 to pass.</p></div>';
   if(!app.mock){
     let h = '<div class="card"><h2>Mock exam</h2>'
       + "<p>Six projects, each a small workbook scenario, containing <b>32 tasks total</b> sampled proportionally to the official domain weights. <b>50 minutes</b>, visible countdown, no feedback until you submit. You can move freely between projects and flag tasks for review. At zero the exam submits itself.</p>"
@@ -3334,7 +4490,7 @@ function viewMockResults(){
       + '<div class="progressbar"><div style="width:' + pct + '%"></div></div>'
       + '<span class="small">' + pd.right + "/" + pd.total + "</span></div>";
   });
-  h += '<p class="small muted" style="margin-top:.6em">Every missed task has been routed into your review pool for future quizzes.</p>'
+  h += '<p class="small muted" style="margin-top:.6em">Every missed task has been routed into your review pool for future Guided Practice.</p>'
     + '<div class="row"><button class="primary" id="btnMockClose">Done — back to the mock tab</button></div></div>';
 
   h += '<div class="card"><h2>Full review</h2>';
@@ -3346,9 +4502,9 @@ function viewMockResults(){
         + ' <span class="badge obj">' + esc(q.obj) + "</span>"
         + '<p class="stem" style="margin:.4em 0">' + esc(q.stem) + "</p></div>";
       h += explanationHtml(q, t,
-        (q.type === "mc" || q.type === "outcome") ? (t.answer !== null && t.answer !== undefined ? t.answer : q.ans) : null,
+        (q.type === "mc" || q.type === "outcome") ? (t.answer !== null && t.answer !== undefined ? t.answer : null) : null,
         q.type === "formula" ? (t.answer || "") : "",
-        q.type === "order" ? (t.answer || []) : []);
+        q.type === "order" ? (t.answer || t.seq || []) : []);
     });
   });
   return h + "</div>";
@@ -3359,7 +4515,13 @@ function wire(){
   document.querySelectorAll("[data-lesson]").forEach(b => b.addEventListener("click", () => {
     app.tab = "classes"; app.view = "lesson"; app.lessonCls = +b.dataset.lesson; render();
   }));
-  document.querySelectorAll("[data-quiz]").forEach(b => b.addEventListener("click", () => startQuiz(+b.dataset.quiz)));
+  document.querySelectorAll("[data-startpractice]").forEach(b => b.addEventListener("click", () => {
+    const cls = +b.dataset.startpractice;
+    app.practice = buildPractice(cls);
+    app.tab = "classes"; app.view = "lesson"; app.lessonCls = cls;
+    render();
+  }));
+  document.querySelectorAll("[data-startquiz]").forEach(b => b.addEventListener("click", () => startClassQuiz(+b.dataset.startquiz)));
   const back = $("#btnBack"); if(back) back.addEventListener("click", () => { app.view = "home"; render(); });
 
   const ex = $("#btnExport"); if(ex) ex.addEventListener("click", exportProgress);
@@ -3371,31 +4533,32 @@ function wire(){
     });
   });
   const rs = $("#btnReset"); if(rs) rs.addEventListener("click", () => {
-    if(confirm("Reset ALL progress? Classes, quiz history, review pool, and mock results will be wiped. Export first if you want a backup.")){
-      resetProgress(); app.view = "home"; app.mock = null; render();
+    if(confirm("Reset ALL progress? Classes, practice and quiz history, review pool, and mock results will be wiped. Export first if you want a backup.")){
+      resetProgress(); app.view = "home"; app.practice = null; app.classQuiz = null; app.mock = null; render();
     }
   });
 
-  // quiz interactions
-  if(app.tab === "classes" && app.view === "quiz"){
-    const quiz = app.quiz, it = currentItem(), q = it.q;
-    if(quiz.phase === "answer"){
+  // guided practice interactions (inside the lesson page)
+  if(app.tab === "classes" && app.view === "lesson" && app.practice &&
+     app.practice.cls === app.lessonCls && !app.practice.done){
+    const p = app.practice, it = currentItem(), q = it.q;
+    if(p.phase === "answer"){
       document.querySelectorAll(".opt[data-opt]").forEach(b => b.addEventListener("click", () => {
-        quiz.sel = +b.dataset.opt; render();
+        p.sel = +b.dataset.opt; render();
       }));
       document.querySelectorAll(".opt[data-step]").forEach(b => b.addEventListener("click", () => {
-        quiz.seq.push(+b.dataset.step); render();
+        p.seq.push(+b.dataset.step); render();
       }));
-      const or = $("#orderReset"); if(or) or.addEventListener("click", () => { quiz.seq = []; render(); });
+      const or = $("#orderReset"); if(or) or.addEventListener("click", () => { p.seq = []; render(); });
       const fi = $("#formulaInput");
       if(fi){
-        fi.addEventListener("input", () => { quiz.input = fi.value; });
-        fi.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); submitCurrent(); } });
+        fi.addEventListener("input", () => { p.input = fi.value; });
+        fi.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); submitPractice(); } });
         fi.focus();
       }
-      const pb = $("#primaryBtn"); if(pb) pb.addEventListener("click", submitCurrent);
+      const pb = $("#primaryBtn"); if(pb) pb.addEventListener("click", submitPractice);
     }
-    else if(quiz.phase === "wrong"){
+    else if(p.phase === "wrong"){
       const box = $("#reasonBox"), btn = $("#revealBtn"), cnt = $("#reasonCount");
       box.addEventListener("input", () => {
         const n = box.value.trim().length;
@@ -3404,15 +4567,42 @@ function wire(){
       });
       box.focus();
       btn.addEventListener("click", () => {
-        const chosen = (q.type === "mc" || q.type === "outcome") ? q.opts[quiz.sel]
-                     : q.type === "formula" ? quiz.input
-                     : quiz.seq.map(i => i + 1).join("→");
+        const chosen = (q.type === "mc" || q.type === "outcome") ? q.opts[p.sel]
+                     : q.type === "formula" ? p.input
+                     : p.seq.map(i => i + 1).join("→");
         recordReason(q, box.value.trim(), chosen);
-        quiz.phase = "revealed"; render();
+        p.phase = "revealed"; render();
       });
     }
     else {
-      const pb = $("#primaryBtn"); if(pb) pb.addEventListener("click", advanceQuiz);
+      const pb = $("#primaryBtn"); if(pb) pb.addEventListener("click", advancePractice);
+    }
+  }
+
+  // class quiz interactions
+  if(app.tab === "classes" && app.view === "classQuiz" && app.classQuiz){
+    const quiz = app.classQuiz;
+    if(!quiz.submitted){
+      const t = quiz.tasks[quiz.idx];
+      document.querySelectorAll("[data-task]").forEach(b => b.addEventListener("click", () => { quiz.idx = +b.dataset.task; render(); }));
+      document.querySelectorAll(".opt[data-opt]").forEach(b => b.addEventListener("click", () => { t.answer = +b.dataset.opt; render(); }));
+      document.querySelectorAll(".opt[data-step]").forEach(b => b.addEventListener("click", () => {
+        t.seq = t.seq || []; t.seq.push(+b.dataset.step);
+        t.answer = (t.seq.length === t.q.steps.length) ? t.seq.slice() : null;
+        render();
+      }));
+      const or = $("#orderReset"); if(or) or.addEventListener("click", () => { t.seq = []; t.answer = null; render(); });
+      const fi = $("#formulaInput"); if(fi) fi.addEventListener("input", () => { t.answer = fi.value; });
+      const pv = $("#btnPrevTask"); if(pv) pv.addEventListener("click", () => { quiz.idx = Math.max(0, quiz.idx - 1); render(); });
+      const nx = $("#btnNextTask"); if(nx) nx.addEventListener("click", () => { quiz.idx = Math.min(quiz.tasks.length - 1, quiz.idx + 1); render(); });
+      const sb = $("#btnQuizSubmit"); if(sb) sb.addEventListener("click", () => {
+        const un = quiz.tasks.filter(tt => !taskAnswered(tt)).length;
+        if(un === 0 || confirm("Submit with " + un + " unanswered question(s)? They will count as incorrect.")){
+          submitClassQuiz(quiz); render();
+        }
+      });
+    } else {
+      const qc = $("#btnQuizClose"); if(qc) qc.addEventListener("click", () => { app.classQuiz = null; app.view = "home"; render(); });
     }
   }
 
@@ -3425,10 +4615,13 @@ function wire(){
     const ds2 = $("#drillSearch"); if(ds2){ ds2.focus(); ds2.setSelectionRange(pos, pos); }
   });
   const dst = $("#drillStar"); if(dst) dst.addEventListener("change", () => { app.drillStarOnly = dst.checked; render(); });
-  const fc = $("#flashCard"); if(fc) fc.addEventListener("click", () => { app.flash.flipped = !app.flash.flipped; render(); });
-  const fh = $("#flashHit"); if(fh) fh.addEventListener("click", () => flashMark(true));
-  const fm = $("#flashMiss"); if(fm) fm.addEventListener("click", () => flashMark(false));
-  const fr = $("#btnFlashRestart"); if(fr) fr.addEventListener("click", startFlash);
+  if(app.flash){
+    document.querySelectorAll("[data-flashopt]").forEach(b => b.addEventListener("click", () => flashSelect(+b.dataset.flashopt)));
+    const ff = $("#flashFlip"); if(ff) ff.addEventListener("click", flashFlipNoAnswer);
+    const fc = $("#flashCard"); if(fc && !app.flash.flipped) fc.addEventListener("click", flashFlipNoAnswer);
+    const fn = $("#flashNext"); if(fn) fn.addEventListener("click", flashAdvance);
+    const fr = $("#btnFlashRestart"); if(fr) fr.addEventListener("click", startFlash);
+  }
   const fe = $("#btnFlashExit"); if(fe) fe.addEventListener("click", () => { app.flash = null; render(); });
 
   // mock
@@ -3464,7 +4657,14 @@ document.addEventListener("keydown", e => {
   if(tag === "textarea" || tag === "input") return;
 
   if(app.flash && app.tab === "drill"){
-    if(e.key === " "){ e.preventDefault(); const fcEl = $("#flashCard"); if(fcEl){ app.flash.flipped = !app.flash.flipped; render(); } }
+    const fl = app.flash;
+    if(!fl.flipped){
+      const num = parseInt(e.key, 10);
+      if(num >= 1 && num <= 4 && fl.pos < fl.deck.length){ flashSelect(num - 1); return; }
+      if(e.key === " "){ e.preventDefault(); if(fl.pos < fl.deck.length) flashFlipNoAnswer(); return; }
+    } else if(e.key === "Enter" || e.key === " "){
+      e.preventDefault(); flashAdvance(); return;
+    }
     return;
   }
   const num = parseInt(e.key, 10);
@@ -3483,7 +4683,7 @@ document.addEventListener("keydown", e => {
    BOOT — load-time self-checks + init
    ============================================================ */
 function runSelfChecks(){
-  const results = { coverage:true, scope:true, problems:[] };
+  const results = { coverage:true, perClass:true, scope:true, problems:[] };
 
   // 1) Every lettered objective has at least 3 tagged questions,
   //    every question's tag exists in the syllabus, class mapping is consistent.
@@ -3507,7 +4707,17 @@ function runSelfChecks(){
     if(!mapped){ results.coverage = false; results.problems.push("classmap:" + q.id); }
   });
 
-  // 2) Scope guard: no banned out-of-syllabus feature appears in the bank or lessons.
+  // 2) Every class has at least 30 questions, so Guided Practice (20) and the
+  //    Quiz's 8 fresh items never reuse a question within one pass of a class.
+  const perClass = {};
+  BANK.forEach(q => { perClass[q.cls] = (perClass[q.cls] || 0) + 1; });
+  CLASSES.forEach(c => {
+    const n = perClass[c.n] || 0;
+    console.assert(n >= 30, "MO-210 per-class minimum: class " + c.n + " has only " + n + " questions (needs 30+)");
+    if(n < 30){ results.perClass = false; results.problems.push("class:" + c.n + "=" + n); }
+  });
+
+  // 3) Scope guard: no banned out-of-syllabus feature appears in the bank or lessons.
   let content = JSON.stringify(BANK) + JSON.stringify(SHORTCUTS) + JSON.stringify(TRAPS);
   for(let i = 1; i <= 10; i++) content += LESSONS[i];
   const banned = [
@@ -3524,11 +4734,10 @@ function runSelfChecks(){
     if(hit){ results.scope = false; results.problems.push("scope:" + label); }
   });
 
-  const perDomain = {};
-  BANK.forEach(q => { const d = "D" + q.obj[0]; perDomain[d] = (perDomain[d] || 0) + 1; });
-  console.log("MO-210 self-check — bank: " + BANK.length + " questions across " + objIds.length
-    + " lettered objectives", perDomain,
-    "| coverage " + (results.coverage ? "OK" : "FAIL") + " | scope guard " + (results.scope ? "OK" : "FAIL"));
+  console.log("MO-210 self-check — bank: " + BANK.length + " questions | per-class:", perClass,
+    "| objective coverage " + (results.coverage ? "OK" : "FAIL")
+    + " | 30-per-class " + (results.perClass ? "OK" : "FAIL")
+    + " | scope guard " + (results.scope ? "OK" : "FAIL"));
   return results;
 }
 
@@ -3538,9 +4747,11 @@ const __checks = runSelfChecks();
 window.__mo210 = {
   get state(){ return state; },
   set state(s){ state = s; },
-  saveState, loadState, BANK, SYLLABUS, CLASSES, LESSONS, TRAPS, SHORTCUTS,
-  buildQuiz, buildMock, submitMock, reviewPool, objMastery, gradeFormula, normFormula,
-  app, render, checks: __checks, LS_KEY
+  saveState, loadState, migrateV1, BANK, SYLLABUS, CLASSES, LESSONS, TRAPS, SHORTCUTS,
+  buildPractice, buildClassQuiz, submitClassQuiz, buildMock, submitMock,
+  reviewPool, objMastery, gradeFormula, normFormula, gradeTask,
+  practiceDone, quizDone, quizUnlocked, classUnlocked, mockUnlocked,
+  app, render, checks: __checks, LS_KEY, LS_KEY_V1
 };
 
 render();
