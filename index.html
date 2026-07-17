@@ -131,8 +131,18 @@ table.plain th{background:var(--code-bg)}
 .dombar{display:grid;grid-template-columns:14rem 1fr 4.5rem;gap:.6rem;align-items:center;margin:.3rem 0}
 .kbdhint{font-size:.78rem;color:var(--muted);margin-top:.5em}
 .hidden{display:none !important}
+.labtask{border-top:1px solid var(--line);padding:.75rem 0}
+.labtask:first-of-type{border-top:none}
+details.coach{margin:.35rem 0 .2rem}
+details.coach summary{cursor:pointer;color:var(--info);font-size:.85rem;font-weight:600;padding:.15rem 0}
+.coachgrid{display:grid;grid-template-columns:1fr 1fr;gap:.55rem .9rem;margin:.55rem 0 .2rem}
+.coachgrid>div{background:var(--code-bg);border-radius:8px;padding:.5rem .6rem}
+.coachgrid b{font-size:.8rem}
+.coachgrid p{margin:.2em 0 0;font-size:.85rem}
+label.btnlike{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.45em .95em;cursor:pointer;font-weight:500}
+label.btnlike:hover{border-color:var(--muted)}
 footer.app{max-width:960px;margin:2rem auto;padding:0 1rem;color:var(--muted);font-size:.8rem}
-@media (max-width:640px){ .dombar{grid-template-columns:1fr; gap:.15rem} }
+@media (max-width:640px){ .dombar{grid-template-columns:1fr; gap:.15rem} .coachgrid{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
@@ -144,7 +154,7 @@ footer.app{max-width:960px;margin:2rem auto;padding:0 1rem;color:var(--muted);fo
 </header>
 <main id="main"></main>
 <footer class="app">
-  Progress is stored locally in your browser (localStorage key <code>mo210-progress-v2</code>; older v1 progress migrates automatically). Use Export on the Classes tab to back it up.
+  Progress is stored locally in your browser (localStorage key <code>mo210-progress-v3</code>; older v1/v2 progress migrates automatically). Use Export on the Classes tab to back it up.
 </footer>
 <script>
 "use strict";
@@ -3460,18 +3470,19 @@ const SHORTCUTS = [
   {keys:"Ctrl+9 / Ctrl+0", does:"Hide selected rows / columns", scen:"Understand what Inspect Document may flag as hidden", star:false}
 ];
 /* ============================================================
-   ENGINE — state (v2), migration, practice/quiz composition,
+   ENGINE — state (v3), migration, practice/lab/quiz composition,
    mastery, mock
    ============================================================ */
-const LS_KEY = "mo210-progress-v2";
+const LS_KEY = "mo210-progress-v3";
+const LS_KEY_V2 = "mo210-progress-v2";
 const LS_KEY_V1 = "mo210-progress";
 
 function defaultState(){
-  return { v:2, practice:{}, quizzes:{}, qstats:{}, mock:{attempts:[]} };
+  return { v:3, practice:{}, labs:{}, quizzes:{}, qstats:{}, mock:{attempts:[]} };
 }
-/* v1 -> v2: carry all attempt history, reasonings, review pool, and mock
-   results; a class whose old quiz was completed counts as having BOTH its
-   Guided Practice and its new Quiz completed, so no unlocks are lost. */
+/* v1 -> v3: carry all attempt history, reasonings, review pool, and mock
+   results; a class whose old quiz was completed counts as having its Guided
+   Practice, Lab (skipped) and Quiz done, so no unlocks are lost. */
 function migrateV1(old){
   const s = defaultState();
   if(old && typeof old === "object"){
@@ -3482,13 +3493,32 @@ function migrateV1(old){
       Object.keys(old.completed).forEach(k => {
         const c = old.completed[k] || {};
         s.practice[k] = { completed:true, score:c.score||0, total:c.total||0, at:c.at||Date.now(), servedIds:[], migrated:true };
+        s.labs[k]     = { skipped:true, completed:false, attempts:0, bestPct:0, at:c.at||Date.now(), migrated:true };
         s.quizzes[k]  = { completed:true, score:c.score||0, total:c.total||0, at:c.at||Date.now(), migrated:true };
       });
     }
   }
   return s;
 }
+/* v2 -> v3: carry practice/quizzes/qstats/mock verbatim; any class whose
+   quiz was completed is marked lab-skipped so the quiz stays unlocked. */
+function migrateV2(old){
+  const s = defaultState();
+  if(old && typeof old === "object"){
+    if(old.qstats && typeof old.qstats === "object") s.qstats = old.qstats;
+    if(old.mock && Array.isArray(old.mock.attempts)) s.mock = old.mock;
+    if(old.flash) s.flash = old.flash;
+    if(old.practice && typeof old.practice === "object") s.practice = old.practice;
+    if(old.quizzes && typeof old.quizzes === "object") s.quizzes = old.quizzes;
+    Object.keys(s.quizzes).forEach(k => {
+      if(s.quizzes[k] && s.quizzes[k].completed)
+        s.labs[k] = { skipped:true, completed:false, attempts:0, bestPct:0, at:s.quizzes[k].at||Date.now(), migrated:true };
+    });
+  }
+  return s;
+}
 function looksLikeV1(s){ return s && typeof s === "object" && s.completed && !s.practice && !s.quizzes; }
+function looksLikeV2(s){ return s && typeof s === "object" && s.practice && s.quizzes && !s.labs; }
 
 function loadState(){
   try{
@@ -3497,6 +3527,12 @@ function loadState(){
       const s = JSON.parse(raw);
       if(s && typeof s === "object" && typeof s.qstats === "object")
         return Object.assign(defaultState(), s);
+    }
+    const rawV2 = localStorage.getItem(LS_KEY_V2);
+    if(rawV2){
+      const migrated = migrateV2(JSON.parse(rawV2));
+      try{ localStorage.setItem(LS_KEY, JSON.stringify(migrated)); }catch(e){}
+      return migrated;
     }
     const rawV1 = localStorage.getItem(LS_KEY_V1);
     if(rawV1){
@@ -3548,12 +3584,53 @@ BANK.forEach(q => { byId[q.id] = q; });
 function domainOf(q){ return "D" + q.obj[0]; }
 function questionsForObj(objId){ return BANK.filter(q => q.obj === objId); }
 
-/* unlock chain: class -> (lesson + practice) -> quiz -> next class */
+/* unlock chain: class -> lesson+practice -> lab -> quiz -> next class */
 function classUnlocked(n){ return n === 1 || !!(state.quizzes[n - 1] && state.quizzes[n - 1].completed); }
 function practiceDone(n){ return !!(state.practice[n] && state.practice[n].completed); }
-function quizUnlocked(n){ return classUnlocked(n) && practiceDone(n); }
+function labUnlocked(n){ return classUnlocked(n) && practiceDone(n); }
+function labSubmitted(n){ return !!(state.labs[n] && state.labs[n].completed); }
+function labSkipped(n){ return !!(state.labs[n] && state.labs[n].skipped); }
+function labDone(n){ return labSubmitted(n) || labSkipped(n); }
+function quizUnlocked(n){ return labUnlocked(n) && labDone(n); }
 function quizDone(n){ return !!(state.quizzes[n] && state.quizzes[n].completed); }
 function mockUnlocked(){ return quizDone(10); }
+
+/* ----- lab records (attempt results only; never the uploaded file) ----- */
+function recordLabAttempt(cls, grade){
+  const prev = state.labs[cls] || { attempts:0, bestPct:0 };
+  const rec = {
+    completed:true, skipped:false,
+    attempts:(prev.attempts||0) + 1,
+    bestPct: Math.max(prev.bestPct||0, grade.pct),
+    lastPct: grade.pct, earned:grade.earned, total:grade.total, at: Date.now(),
+    results: grade.tasks.map(t => ({ n:t.n, obj:t.obj, points:t.points, pass:t.pass, found:t.found, expected:t.expected }))
+  };
+  state.labs[cls] = rec;
+  // route each failed task's objective into the review pool via a related bank question
+  grade.tasks.filter(t => !t.pass).forEach(t => {
+    const cands = BANK.filter(q => q.obj === t.obj);
+    if(cands.length){
+      const q = cands.slice().sort((a, b) => attemptsOf(a) - attemptsOf(b))[0];
+      recordAnswer(q, false);
+    }
+  });
+  saveState();
+  return rec;
+}
+function skipLab(cls){
+  const prev = state.labs[cls] || {};
+  state.labs[cls] = { skipped:true, completed:!!prev.completed, attempts:prev.attempts||0, bestPct:prev.bestPct||0,
+    lastPct:prev.lastPct, results:prev.results, at: Date.now() };
+  saveState();
+}
+/* objectives verified by a passing lab task in the latest attempt of any class */
+function labVerifiedObjectives(){
+  const set = new Set();
+  Object.values(state.labs).forEach(rec => {
+    if(rec && rec.results) rec.results.forEach(t => { if(t.pass) set.add(t.obj); });
+  });
+  return set;
+}
 
 /* ----- review pool: wrong-answered, fewer than 2 consecutive correct since ----- */
 function reviewPool(){
@@ -3787,7 +3864,7 @@ function exportProgress(){
   const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "mo210-progress-v2.json";
+  a.download = "mo210-progress-v3.json";
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 300);
 }
@@ -3797,9 +3874,11 @@ function importProgress(file, onDone){
     try{
       let s = JSON.parse(reader.result);
       if(looksLikeV1(s)) s = migrateV1(s);                     // v1 exports import via the same migration
+      else if(looksLikeV2(s)) s = migrateV2(s);                // v2 exports migrate to v3 on import
       if(!s || typeof s !== "object" || typeof s.qstats !== "object" ||
          typeof s.practice !== "object" || typeof s.quizzes !== "object")
         throw new Error("Not a MO-210 progress file");
+      s.labs = s.labs || {};
       state = Object.assign(defaultState(), s);
       saveState();
       onDone(true);
@@ -3809,7 +3888,7 @@ function importProgress(file, onDone){
 }
 function resetProgress(){
   state = defaultState();
-  try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY_V1); }catch(e){}
+  try{ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY_V2); localStorage.removeItem(LS_KEY_V1); }catch(e){}
   saveState();
 }
 /* ============================================================
@@ -3827,7 +3906,7 @@ const TABS = [
   {id:"mock",     label:"Mock Exam"}
 ];
 const app = { tab:"classes", view:"home", lessonCls:null, practice:null, classQuiz:null,
-              mock:null, flash:null, drillFilter:"", drillStarOnly:false };
+              lab:null, mock:null, flash:null, drillFilter:"", drillStarOnly:false };
 
 function setTab(id){
   app.tab = id;
@@ -3841,6 +3920,7 @@ function render(){
   const m = $("#main");
   if(app.tab === "classes"){
     if(app.view === "lesson") m.innerHTML = viewLesson(app.lessonCls);
+    else if(app.view === "lab") m.innerHTML = viewLab(app.lab.cls);
     else if(app.view === "classQuiz") m.innerHTML = viewClassQuiz();
     else m.innerHTML = viewHome();
   }
@@ -3870,7 +3950,7 @@ function viewHome(){
     + "<p><b>MO-210 (Microsoft Excel — Microsoft 365 Apps) is performance-based:</b> you complete real tasks in a live Excel session through Certiport. <b>50 minutes</b>, multiple projects each containing several tasks, scored on a <b>1000-point scale — 700 to pass</b>.</p>"
     + "<p>The critical quirk: <b>task instructions never name the command or function.</b> They describe outcomes — the exam says <i>“In cell B15, calculate the total attendance for all events,”</i> never “use the SUM function.” Every question here follows that convention, so you practice translating outcome language into the right feature. That translation <i>is</i> the exam.</p>"
     + '<p class="small muted">Domain weights: 1 Worksheets &amp; workbooks 25–30% · 2 Cells &amp; ranges 25–30% · 3 Tables 10–15% · 4 Formulas &amp; functions 15–20% · 5 Charts 15–20%</p>'
-    + '<p class="small muted">Each class = a lesson ending in <b>Guided Practice</b> (20 questions, immediate feedback) that unlocks the class <b>Quiz</b> (10 questions, feedback only at the end). Finishing the quiz unlocks the next class.</p>'
+    + '<p class="small muted">Each class runs three stages: a lesson ending in <b>Guided Practice</b> (20 questions, immediate feedback), then a hands-on <b>Lab</b> (download a real .xlsx, do the tasks in Excel, upload it back for end-state grading), then the <b>Quiz</b> (10 questions, feedback only at the end). Practice unlocks the Lab; submitting or skipping the Lab unlocks the Quiz; the Quiz unlocks the next class.</p>'
     + "</div>";
 
   h += '<div class="card tight"><div class="spread"><div style="flex:1;min-width:200px">'
@@ -3891,16 +3971,22 @@ function viewHome(){
       + '<div class="num">' + c.n + "</div>"
       + '<div class="grow"><h3>' + esc(c.title) + "</h3>"
       + '<div class="small muted">Objectives ' + esc(c.groups.join(", ")) + "</div></div>";
+    const ld = labDone(c.n), lsub = labSubmitted(c.n), lsk = labSkipped(c.n);
     if(qd) h += '<span class="badge done">Quiz ' + state.quizzes[c.n].score + "/" + state.quizzes[c.n].total + "</span>";
-    else if(pd) h += '<span class="badge done">Practice done</span><span class="badge current">Quiz next</span>';
+    else if(ld) h += '<span class="badge done">Lab ' + (lsub ? state.labs[c.n].bestPct + "%" : "skipped") + '</span><span class="badge current">Quiz next</span>';
+    else if(pd) h += '<span class="badge done">Practice done</span><span class="badge current">Lab next</span>';
     else if(unlocked) h += '<span class="badge current">Up next</span>';
     else h += '<span class="badge locked">Locked</span>';
     if(unlocked){
       h += '<button data-lesson="' + c.n + '">Lesson &amp; Practice</button>';
+      if(labUnlocked(c.n))
+        h += '<button data-startlab="' + c.n + '">' + (lsub ? "Lab " + state.labs[c.n].bestPct + "%" : lsk ? "Lab (skipped)" : "Lab") + "</button>";
+      else
+        h += '<button disabled title="Finish Guided Practice first">Lab locked</button>';
       if(quizUnlocked(c.n))
         h += '<button class="primary" data-startquiz="' + c.n + '">' + (qd ? "Retake quiz" : "Take quiz") + "</button>";
       else
-        h += '<button disabled title="Complete the Guided Practice first">Quiz locked</button>';
+        h += '<button disabled title="Do or skip the Lab first">Quiz locked</button>';
     }
     h += "</div>";
   });
@@ -3930,7 +4016,7 @@ function viewPracticeSection(n){
       + (n > 1 ? " Questions you have missed before are mixed in until you beat them twice in a row." : "") + "</p>";
     if(pd) h += '<p><span class="badge done">Completed ' + state.practice[n].score + "/" + state.practice[n].total + "</span> You can rerun it — reruns resample.</p>";
     h += '<div class="row"><button class="primary" data-startpractice="' + n + '">' + (pd ? "Rerun Guided Practice" : "Start Guided Practice") + "</button>";
-    if(quizUnlocked(n)) h += '<button data-startquiz="' + n + '">' + (quizDone(n) ? "Retake the Class " + n + " Quiz" : "Take the Class " + n + " Quiz") + "</button>";
+    if(labUnlocked(n)) h += '<button data-startlab="' + n + '">Go to the Class ' + n + " Lab</button>";
     h += '<button id="btnBack">Back to classes</button></div></div>';
     return h;
   }
@@ -3939,8 +4025,8 @@ function viewPracticeSection(n){
     let h = '<div class="card"><h2>Guided Practice complete</h2>'
       + "<p>You answered <b>" + p.correct + " of " + p.items.length + "</b> correctly.</p>";
     if(pool > 0) h += '<p class="small">' + pool + " question" + (pool === 1 ? "" : "s") + " in your review pool — they resurface in future Guided Practice runs until answered correctly twice in a row.</p>";
-    h += "<p>The <b>Class " + n + " Quiz</b> is now unlocked: 10 questions, no feedback until you submit.</p>"
-      + '<div class="row"><button class="primary" data-startquiz="' + n + '">Take the Class ' + n + " Quiz</button>"
+    h += "<p>The <b>Class " + n + " Lab</b> is now unlocked: download the workbook, complete the tasks in Excel, and upload it back for grading.</p>"
+      + '<div class="row"><button class="primary" data-startlab="' + n + '">Go to the Class ' + n + " Lab</button>"
       + '<button data-startpractice="' + n + '">Rerun Guided Practice</button>'
       + '<button id="btnBack">Back to classes</button></div></div>';
     return h;
@@ -4162,12 +4248,17 @@ function viewClassQuizResults(){
 
 /* ================= TRACKER ================= */
 function viewTracker(){
-  let h = '<div class="card"><h2>Syllabus coverage</h2><p class="small muted">Every lettered objective of the official MO-210 objective domain, with your mastery state computed from all attempts — Guided Practice, class Quizzes, and Mock Exams alike. Shaky = your most recent attempt was wrong. Mastered = every question answered, all with 2+ consecutive correct.</p></div>';
+  const labVerified = labVerifiedObjectives();
+  let h = '<div class="card"><h2>Syllabus coverage</h2><p class="small muted">Every lettered objective of the official MO-210 objective domain, with two signals: <b>question mastery</b> (from Guided Practice, Quizzes and Mock Exams) and <b>lab-verified</b> (a lab task graded correct in a real workbook). Shaky = your most recent attempt was wrong. Mastered = every question answered, all with 2+ consecutive correct.</p>'
+    + '<p class="small muted">Objectives marked <span class="badge locked">quiz-verified only</span> are application settings a saved file can\'t show — the Quick Access Toolbar, Find/Replace and Go To as methods, Format Painter, web import and file export — so they have no lab task.</p></div>';
   h += '<div class="card tree">';
   SYLLABUS.forEach(d => {
     const st = domainStats(d);
+    const labbable = d.groups.reduce((s,g)=>s+g.objs.filter(o=>!LAB_EXEMPT[o.id]).length,0);
+    const labdone = d.groups.reduce((s,g)=>s+g.objs.filter(o=>labVerified.has(o.id)).length,0);
     h += "<details open><summary><b>" + esc(d.id + " — " + d.name) + '</b> <span class="badge dom">' + d.weight[0] + "–" + d.weight[1] + '%</span>'
       + '<span class="badge m-mastered">' + st.mastered + "/" + st.total + ' mastered</span>'
+      + '<span class="badge dom">' + labdone + "/" + labbable + ' lab-verified</span>'
       + (st.shaky ? '<span class="badge m-shaky">' + st.shaky + " shaky</span>" : "")
       + (st.untouched ? '<span class="badge m-untouched">' + st.untouched + " untouched</span>" : "")
       + "</summary>";
@@ -4175,9 +4266,15 @@ function viewTracker(){
       h += '<div class="grouphead">' + esc(g.id + " " + g.name) + ' <span class="small muted">(Class ' + classForGroup(g.id) + ")</span></div>";
       g.objs.forEach(o => {
         const m = objMastery(o.id);
+        const exempt = LAB_EXEMPT[o.id];
+        const lab = labVerified.has(o.id);
         h += '<div class="objrow"><span class="badge obj">' + esc(o.id) + '</span>'
           + '<span class="oname">' + esc(o.name) + '<br><span class="small muted">' + esc(o.desc) + "</span></span>"
-          + '<span class="badge m-' + m + '">' + m + "</span></div>";
+          + '<span class="badge m-' + m + '">' + m + "</span>"
+          + (exempt ? '<span class="badge locked" title="' + esc(exempt) + '">quiz-verified only</span>'
+                    : lab ? '<span class="badge done">lab-verified</span>'
+                          : '<span class="badge m-untouched">lab pending</span>')
+          + "</div>";
       });
     });
     h += "</details>";
@@ -4309,10 +4406,26 @@ function flashAdvance(){
 
 /* ================= CRAM SHEET ================= */
 function viewCram(){
-  const doneClasses = CLASSES.filter(c => practiceDone(c.n) || quizDone(c.n));
-  let h = '<div class="card"><h2>Cram sheet</h2><p class="small muted">Auto-built from the classes you have worked through: the main points per objective, the traps you personally hit in Guided Practice or Quizzes (with your own reasoning quoted back where you typed one), and your weakest domain.</p></div>';
+  const doneClasses = CLASSES.filter(c => practiceDone(c.n) || quizDone(c.n) || labSubmitted(c.n));
+  let h = '<div class="card"><h2>Cram sheet</h2><p class="small muted">Auto-built from the classes you have worked through: the main points per objective, the traps you personally hit in Guided Practice or Quizzes (with your own reasoning quoted back where you typed one), every lab task you missed with its found-versus-expected snippet, and your weakest domain.</p></div>';
   if(doneClasses.length === 0)
     return h + '<div class="card"><p>Nothing here yet — complete a class\'s Guided Practice and this page builds itself.</p></div>';
+
+  // lab tasks personally missed, with the parser's found-vs-expected
+  const labMisses = [];
+  Object.keys(state.labs).forEach(k => {
+    const rec = state.labs[k];
+    if(rec && rec.results) rec.results.filter(t => !t.pass).forEach(t => labMisses.push({ cls:+k, t }));
+  });
+  if(labMisses.length){
+    h += '<div class="card"><h3>Lab tasks you missed</h3>';
+    labMisses.forEach(m => {
+      h += '<div style="margin-bottom:.8em"><span class="badge obj">' + esc(m.t.obj) + '</span> <span class="small muted">Class ' + m.cls + ", task " + m.t.n + "</span>"
+        + '<p class="small" style="margin:.25em 0"><b>Found:</b> ' + esc(m.t.found) + '</p>'
+        + '<p class="small" style="margin:.25em 0"><b>Expected:</b> ' + esc(m.t.expected) + "</p></div>";
+    });
+    h += "</div>";
+  }
 
   doneClasses.forEach(c => {
     h += '<div class="card"><h3>Class ' + c.n + " — " + esc(c.title) + "</h3><ul>";
@@ -4522,6 +4635,12 @@ function wire(){
     render();
   }));
   document.querySelectorAll("[data-startquiz]").forEach(b => b.addEventListener("click", () => startClassQuiz(+b.dataset.startquiz)));
+  document.querySelectorAll("[data-startlab]").forEach(b => b.addEventListener("click", () => {
+    const cls = +b.dataset.startlab;
+    app.lab = { cls, grade:null, error:null, busy:false };
+    app.tab = "classes"; app.view = "lab"; render();
+  }));
+  if(app.tab === "classes" && app.view === "lab") wireLab();
   const back = $("#btnBack"); if(back) back.addEventListener("click", () => { app.view = "home"; render(); });
 
   const ex = $("#btnExport"); if(ex) ex.addEventListener("click", exportProgress);
@@ -4680,10 +4799,2687 @@ document.addEventListener("keydown", e => {
   }
 });
 /* ============================================================
+   XLSX ENGINE part 1 — ZIP read/write (no libraries), XML and
+   cell-reference utilities.
+   ============================================================ */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for(let n = 0; n < 256; n++){
+    let c = n;
+    for(let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes){
+  let c = 0xFFFFFFFF;
+  for(let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipSupported(){
+  return typeof CompressionStream !== "undefined" && typeof DecompressionStream !== "undefined";
+}
+async function deflateRaw(bytes){
+  const ab = await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
+  return new Uint8Array(ab);
+}
+async function inflateRaw(bytes){
+  const ab = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
+/* files: [{name, text}|{name, bytes}] -> Uint8Array of a valid ZIP */
+async function zipBuild(files){
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  for(const f of files){
+    const raw = f.bytes || enc.encode(f.text);
+    const crc = crc32(raw);
+    const comp = await deflateRaw(raw);
+    const nameB = enc.encode(f.name);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true);
+    lh.setUint16(4, 20, true);          // version needed
+    lh.setUint16(6, 0, true);           // flags
+    lh.setUint16(8, 8, true);           // method: deflate
+    lh.setUint16(10, 0x6000, true);     // mod time 12:00
+    lh.setUint16(12, 0x5A21, true);     // mod date 2025-01-01
+    lh.setUint32(14, crc, true);
+    lh.setUint32(18, comp.length, true);
+    lh.setUint32(22, raw.length, true);
+    lh.setUint16(26, nameB.length, true);
+    lh.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(lh.buffer), nameB, comp);
+    central.push({nameB, crc, comp: comp.length, raw: raw.length, offset});
+    offset += 30 + nameB.length + comp.length;
+  }
+  const cdStart = offset;
+  for(const e of central){
+    const cd = new DataView(new ArrayBuffer(46));
+    cd.setUint32(0, 0x02014b50, true);
+    cd.setUint16(4, 20, true); cd.setUint16(6, 20, true);
+    cd.setUint16(8, 0, true); cd.setUint16(10, 8, true);
+    cd.setUint16(12, 0x6000, true); cd.setUint16(14, 0x5A21, true);
+    cd.setUint32(16, e.crc, true);
+    cd.setUint32(20, e.comp, true);
+    cd.setUint32(24, e.raw, true);
+    cd.setUint16(28, e.nameB.length, true);
+    cd.setUint16(30, 0, true); cd.setUint16(32, 0, true);
+    cd.setUint16(34, 0, true); cd.setUint16(36, 0, true);
+    cd.setUint32(38, 0, true);
+    cd.setUint32(42, e.offset, true);
+    chunks.push(new Uint8Array(cd.buffer), e.nameB);
+    offset += 46 + e.nameB.length;
+  }
+  const eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true);
+  eocd.setUint16(8, central.length, true);
+  eocd.setUint16(10, central.length, true);
+  eocd.setUint32(12, offset - cdStart, true);
+  eocd.setUint32(16, cdStart, true);
+  chunks.push(new Uint8Array(eocd.buffer));
+  let total = 0; chunks.forEach(c => total += c.length);
+  const out = new Uint8Array(total);
+  let p = 0; chunks.forEach(c => { out.set(c, p); p += c.length; });
+  return out;
+}
+
+/* ArrayBuffer -> Map(name -> Uint8Array). Throws Error("not-zip") on bad input. */
+async function zipRead(buf){
+  const b = new Uint8Array(buf);
+  if(b.length < 22) throw new Error("not-zip");
+  const dv = new DataView(buf);
+  let e = -1;
+  const stop = Math.max(0, b.length - 22 - 65557);
+  for(let i = b.length - 22; i >= stop; i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  }
+  if(e < 0) throw new Error("not-zip");
+  const count = dv.getUint16(e + 10, true);
+  let off = dv.getUint32(e + 16, true);
+  const out = new Map();
+  const dec = new TextDecoder();
+  for(let i = 0; i < count; i++){
+    if(dv.getUint32(off, true) !== 0x02014b50) throw new Error("not-zip");
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const cmtLen = dv.getUint16(off + 32, true);
+    const lho = dv.getUint32(off + 42, true);
+    const name = dec.decode(b.subarray(off + 46, off + 46 + nameLen));
+    const lnl = dv.getUint16(lho + 26, true), lel = dv.getUint16(lho + 28, true);
+    const dataStart = lho + 30 + lnl + lel;
+    const comp = b.subarray(dataStart, dataStart + compSize);
+    if(method === 0) out.set(name, comp.slice());
+    else if(method === 8) out.set(name, await inflateRaw(comp));
+    else throw new Error("not-zip");
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return out;
+}
+
+/* ----- XML helpers ----- */
+function xesc(s){
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function parseXml(bytes){
+  const text = typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes);
+  return new DOMParser().parseFromString(text, "application/xml");
+}
+function qa(root, localName){         // all descendants with this local name
+  if(!root) return [];
+  const out = [];
+  const all = root.getElementsByTagName("*");
+  for(let i = 0; i < all.length; i++) if(all[i].localName === localName) out.push(all[i]);
+  return out;
+}
+function q1(root, localName){ return qa(root, localName)[0] || null; }
+function attr(el, name, dflt){ return el && el.hasAttribute(name) ? el.getAttribute(name) : dflt; }
+
+/* ----- cell reference utilities ----- */
+function colToNum(col){
+  let n = 0;
+  for(const ch of col.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n;
+}
+function numToCol(n){
+  let s = "";
+  while(n > 0){ const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+function parseRef(ref){               // "B4" -> {c:2, r:4}
+  const m = /^\$?([A-Z]+)\$?(\d+)$/i.exec(ref);
+  return m ? { c: colToNum(m[1]), r: +m[2] } : null;
+}
+function makeRef(c, r){ return numToCol(c) + r; }
+function normRange(s){                // strip $, sheet quotes, uppercase
+  return String(s || "").replace(/\$/g, "").replace(/'/g, "").toUpperCase();
+}
+/* ============================================================
+   XLSX ENGINE part 2 — writer. Builds a valid .xlsx from a
+   declarative spec; used for lab starters AND self-test solutions.
+   ============================================================ */
+const NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+function XL_styleTable(){
+  const numFmts = [];            // custom codes, id = 164 + idx
+  const fonts = ['<font><sz val="11"/><name val="Calibri"/></font>'];
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+  const cellXfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  const cellStyleXfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>'];
+  const cellStyles = ['<cellStyle name="Normal" xfId="0" builtinId="0"/>'];
+  const styleXfByName = {};      // named style -> cellStyleXfs index
+  const cache = {};
+  function fmtId(code){
+    if(code === "General") return 0;
+    let i = numFmts.indexOf(code);
+    if(i < 0){ numFmts.push(code); i = numFmts.length - 1; }
+    return 164 + i;
+  }
+  function fontId(o){
+    const xml = "<font>" + (o.bold ? "<b/>" : "") + '<sz val="' + (o.size || 11) + '"/>'
+      + (o.color ? '<color rgb="' + o.color + '"/>' : "") + '<name val="Calibri"/></font>';
+    let i = fonts.indexOf(xml);
+    if(i < 0){ fonts.push(xml); i = fonts.length - 1; }
+    return i;
+  }
+  function fillId(rgb){
+    if(!rgb) return 0;
+    const xml = '<fill><patternFill patternType="solid"><fgColor rgb="' + rgb + '"/><bgColor indexed="64"/></patternFill></fill>';
+    let i = fills.indexOf(xml);
+    if(i < 0){ fills.push(xml); i = fills.length - 1; }
+    return i;
+  }
+  function namedStyleXf(name){
+    if(styleXfByName[name] !== undefined) return styleXfByName[name];
+    const fid = fontId({bold:true, size:15, color:"FF1F4E79"});
+    cellStyleXfs.push('<xf numFmtId="0" fontId="' + fid + '" fillId="0" borderId="0"/>');
+    const idx = cellStyleXfs.length - 1;
+    const builtin = {"Heading 1":16, "Heading 2":17, "Good":26, "Bad":27, "Title":15}[name];
+    cellStyles.push('<cellStyle name="' + xesc(name) + '" xfId="' + idx + '"' + (builtin !== undefined ? ' builtinId="' + builtin + '"' : "") + "/>");
+    styleXfByName[name] = idx;
+    return idx;
+  }
+  function idx(s){                 // s: {fmt,bold,size,color,fill,wrap,rot,indent,h,v,styleName}
+    if(!s) return 0;
+    const key = JSON.stringify(s);
+    if(cache[key] !== undefined) return cache[key];
+    const nf = s.fmt ? fmtId(s.fmt) : 0;
+    const fo = (s.bold || s.size || s.color) ? fontId(s) : 0;
+    const fi = fillId(s.fill);
+    const xfId = s.styleName ? namedStyleXf(s.styleName) : 0;
+    const alignBits = [];
+    if(s.h) alignBits.push('horizontal="' + s.h + '"');
+    if(s.v) alignBits.push('vertical="' + s.v + '"');
+    if(s.wrap) alignBits.push('wrapText="1"');
+    if(s.rot) alignBits.push('textRotation="' + s.rot + '"');
+    if(s.indent) alignBits.push('indent="' + s.indent + '"');
+    const align = alignBits.length ? "<alignment " + alignBits.join(" ") + "/>" : "";
+    cellXfs.push('<xf numFmtId="' + nf + '" fontId="' + fo + '" fillId="' + fi + '" borderId="0" xfId="' + xfId + '"'
+      + (nf ? ' applyNumberFormat="1"' : "") + (fo ? ' applyFont="1"' : "") + (fi ? ' applyFill="1"' : "")
+      + (align ? ' applyAlignment="1"' : "") + ">" + align + "</xf>");
+    const id = cellXfs.length - 1;
+    cache[key] = id;
+    return id;
+  }
+  function xml(){
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="' + NS_MAIN + '">'
+      + (numFmts.length ? "<numFmts count=\"" + numFmts.length + "\">" + numFmts.map((c, i) => '<numFmt numFmtId="' + (164 + i) + '" formatCode="' + xesc(c) + '"/>').join("") + "</numFmts>" : "")
+      + '<fonts count="' + fonts.length + '">' + fonts.join("") + "</fonts>"
+      + '<fills count="' + fills.length + '">' + fills.join("") + "</fills>"
+      + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+      + '<cellStyleXfs count="' + cellStyleXfs.length + '">' + cellStyleXfs.join("") + "</cellStyleXfs>"
+      + '<cellXfs count="' + cellXfs.length + '">' + cellXfs.join("") + "</cellXfs>"
+      + '<cellStyles count="' + cellStyles.length + '">' + cellStyles.join("") + "</cellStyles>"
+      + '<dxfs count="1"><dxf><font><color rgb="FF9C0006"/></font><fill><patternFill><bgColor rgb="FFFFC7CE"/></patternFill></fill></dxf></dxfs>'
+      + "</styleSheet>";
+  }
+  return { idx, xml };
+}
+
+function XL_chartXml(ch){
+  const serXml = (s, i, withCat) =>
+    "<c:ser><c:idx val=\"" + i + "\"/><c:order val=\"" + i + "\"/>"
+    + (s.nameRef ? "<c:tx><c:strRef><c:f>" + xesc(s.nameRef) + "</c:f></c:strRef></c:tx>"
+       : (s.name ? "<c:tx><c:v>" + xesc(s.name) + "</c:v></c:tx>" : ""))
+    + (withCat && s.cats ? "<c:cat><c:strRef><c:f>" + xesc(s.cats) + "</c:f></c:strRef></c:cat>" : "")
+    + "<c:val><c:numRef><c:f>" + xesc(s.vals) + "</c:f></c:numRef></c:val>"
+    + (ch.type === "line" ? '<c:smooth val="0"/>' : "")
+    + "</c:ser>";
+  const dLbls = ch.dataLabels
+    ? '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>' : "";
+  const axTitle = t => t ? "<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>" + xesc(t) + "</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title>" : "";
+  let plot;
+  if(ch.type === "pie"){
+    plot = '<c:pieChart><c:varyColors val="1"/>' + ch.series.map((s, i) => serXml(s, i, true)).join("") + dLbls + '<c:firstSliceAng val="0"/></c:pieChart>';
+  } else {
+    const inner = ch.series.map((s, i) => serXml(s, i, true)).join("") + dLbls;
+    plot = (ch.type === "line"
+        ? '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>' + inner + '<c:marker val="1"/><c:axId val="111111111"/><c:axId val="222222222"/></c:lineChart>'
+        : '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>' + inner + '<c:gapWidth val="150"/><c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>')
+      + '<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>'
+      + axTitle(ch.axTitles && ch.axTitles.cat) + '<c:crossAx val="222222222"/></c:catAx>'
+      + '<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>'
+      + axTitle(ch.axTitles && ch.axTitles.val) + '<c:crossAx val="111111111"/></c:valAx>';
+  }
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    + '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + NS_R + '">'
+    + (ch.styleVal ? '<c:style val="' + ch.styleVal + '"/>' : "")
+    + "<c:chart>"
+    + (ch.title ? "<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>" + xesc(ch.title) + "</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/>" : "")
+    + "<c:plotArea><c:layout/>" + plot + (ch.dTable ? '<c:dTable><c:showHorzBorder val="1"/><c:showVertBorder val="1"/><c:showOutline val="1"/><c:showKeys val="1"/></c:dTable>' : "") + "</c:plotArea>"
+    + (ch.legend !== false ? '<c:legend><c:legendPos val="' + (ch.legend === "b" ? "b" : "r") + '"/><c:overlay val="0"/></c:legend>' : "")
+    + '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>';
+}
+
+/* spec -> Promise<Uint8Array> (a valid .xlsx) */
+async function XL_write(spec){
+  const files = [];
+  const overrides = [];
+  const styles = XL_styleTable();
+  let chartNum = 0, drawNum = 0, tableNum = 0, commentNum = 0, vmlNum = 0, tcNum = 0;
+  const wbRels = [];
+  const wbSheets = [];
+  let usesPersons = false, usesVml = false;
+
+  spec.sheets.forEach((sh, si) => {
+    const sheetRels = [];
+    const relId = () => "rId" + (sheetRels.length + 1);
+
+    if(sh.kind === "chartsheet"){
+      const ch = sh.charts[0];
+      chartNum++; drawNum++;
+      const chartPath = "xl/charts/chart" + chartNum + ".xml";
+      const drawPath = "xl/drawings/drawing" + drawNum + ".xml";
+      files.push({name: chartPath, text: XL_chartXml(ch)});
+      overrides.push([chartPath, "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"]);
+      if(ch.styleParts){
+        const spath = "xl/charts/style" + chartNum + ".xml";
+        files.push({name: spath, text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cs:chartStyle xmlns:cs="http://schemas.microsoft.com/office/drawing/2012/chartStyle" id="201"/>'});
+        overrides.push([spath, "application/vnd.ms-office.chartstyle+xml"]);
+      }
+      files.push({name: drawPath, text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + NS_R + '">'
+        + '<xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="8666000" cy="6300000"/>'
+        + '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Chart 1"' + (ch.altText ? ' descr="' + xesc(ch.altText) + '"' : "") + "/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>"
+        + '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
+        + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="' + NS_R + '" r:id="rId1"/></a:graphicData></a:graphic>'
+        + "</xdr:graphicFrame><xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>"});
+      overrides.push([drawPath, "application/vnd.openxmlformats-officedocument.drawing+xml"]);
+      files.push({name: "xl/drawings/_rels/drawing" + drawNum + ".xml.rels", text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart' + chartNum + '.xml"/></Relationships>'});
+      const csName = "xl/chartsheets/csheet" + (si + 1) + ".xml";
+      files.push({name: csName, text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<chartsheet xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '"><sheetPr/><sheetViews><sheetView workbookViewId="0"/></sheetViews><drawing r:id="rId1"/></chartsheet>'});
+      overrides.push([csName, "application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml"]);
+      files.push({name: "xl/chartsheets/_rels/csheet" + (si + 1) + ".xml.rels", text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing' + drawNum + '.xml"/></Relationships>'});
+      const wbRid = "rId" + (wbRels.length + 1);
+      wbRels.push('<Relationship Id="' + wbRid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet" Target="chartsheets/csheet' + (si + 1) + '.xml"/>');
+      wbSheets.push('<sheet name="' + xesc(sh.name) + '" sheetId="' + (si + 1) + '" r:id="' + wbRid + '"/>');
+      return;
+    }
+
+    /* ---------- worksheet ---------- */
+    const cells = sh.cells || {};
+    const styleMap = sh.style || {};
+    const rows = {};
+    Object.keys(cells).forEach(ref => {
+      const p = parseRef(ref);
+      (rows[p.r] = rows[p.r] || []).push({ref, c: p.c, cell: cells[ref]});
+    });
+    Object.keys(styleMap).forEach(ref => {
+      if(!cells[ref]){
+        const p = parseRef(ref);
+        (rows[p.r] = rows[p.r] || []).push({ref, c: p.c, cell: {}});
+      }
+    });
+    const rowNums = Object.keys(rows).map(Number).sort((a, b) => a - b);
+    (sh.hiddenRows || []).concat(Object.keys(sh.rowH || {}).map(Number)).forEach(r => {
+      if(!rowNums.includes(r)) rowNums.push(r);
+    });
+    rowNums.sort((a, b) => a - b);
+
+    let sheetData = "";
+    rowNums.forEach(r => {
+      const bits = [];
+      if(sh.rowH && sh.rowH[r] !== undefined) bits.push('ht="' + sh.rowH[r] + '" customHeight="1"');
+      if((sh.hiddenRows || []).includes(r)) bits.push('hidden="1"');
+      sheetData += "<row r=\"" + r + "\"" + (bits.length ? " " + bits.join(" ") : "") + ">";
+      (rows[r] || []).sort((a, b) => a.c - b.c).forEach(({ref, cell}) => {
+        const s = styleMap[ref] ? ' s="' + styles.idx(styleMap[ref]) + '"' : "";
+        if(cell.f !== undefined){
+          sheetData += '<c r="' + ref + '"' + s + "><f>" + xesc(cell.f.replace(/^=/, "")) + "</f></c>";
+        } else if(cell.n !== undefined){
+          sheetData += '<c r="' + ref + '"' + s + "><v>" + cell.n + "</v></c>";
+        } else if(cell.v !== undefined){
+          sheetData += '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + xesc(cell.v) + "</t></is></c>";
+        } else {
+          sheetData += '<c r="' + ref + '"' + s + "/>";
+        }
+      });
+      sheetData += "</row>";
+    });
+
+    let cols = "";
+    const colEntries = [];
+    Object.keys(sh.colW || {}).forEach(c => colEntries.push({n: colToNum(c), w: sh.colW[c]}));
+    (sh.hiddenCols || []).forEach(c => colEntries.push({n: colToNum(c), hidden: true}));
+    if(colEntries.length){
+      cols = "<cols>" + colEntries.sort((a, b) => a.n - b.n).map(e =>
+        '<col min="' + e.n + '" max="' + e.n + '"' + (e.w ? ' width="' + e.w + '" customWidth="1"' : ' width="8.43"') + (e.hidden ? ' hidden="1"' : "") + "/>").join("") + "</cols>";
+    }
+
+    let view = '<sheetView workbookViewId="0"';
+    if(sh.view === "pageBreakPreview") view += ' view="pageBreakPreview"';
+    if(sh.view === "pageLayout") view += ' view="pageLayout"';
+    if(sh.showFormulas) view += ' showFormulas="1"';
+    if(sh.freeze){
+      const tl = makeRef((sh.freeze.x || 0) + 1, (sh.freeze.y || 0) + 1);
+      view += "><pane" + (sh.freeze.x ? ' xSplit="' + sh.freeze.x + '"' : "") + (sh.freeze.y ? ' ySplit="' + sh.freeze.y + '"' : "")
+        + ' topLeftCell="' + tl + '" activePane="bottomRight" state="frozen"/></sheetView>';
+    } else if(sh.split){
+      view += '><pane ySplit="' + (sh.split.y || 2400) + '" topLeftCell="A20" activePane="bottomLeft" state="split"/></sheetView>';
+    } else view += "/>";
+
+    const merges = (sh.merges && sh.merges.length)
+      ? '<mergeCells count="' + sh.merges.length + '">' + sh.merges.map(m => '<mergeCell ref="' + m + '"/>').join("") + "</mergeCells>" : "";
+
+    let autoFilter = "";
+    if(sh.filterOn) autoFilter = '<autoFilter ref="' + sh.filterOn.ref + '"><filterColumn colId="' + sh.filterOn.colId + '"><filters><filter val="' + xesc(sh.filterOn.val) + '"/></filters></filterColumn></autoFilter>';
+    else if(sh.autoFilterRef) autoFilter = '<autoFilter ref="' + sh.autoFilterRef + '"/>';
+
+    let condFmt = "";
+    (sh.condFmt || []).forEach((cf, i) => {
+      let rule;
+      if(cf.type === "cellIs") rule = '<cfRule type="cellIs" dxfId="0" priority="' + (i + 1) + '" operator="' + cf.op + '"><formula>' + xesc(cf.formula) + "</formula>"
+        + (cf.formula2 ? "<formula>" + xesc(cf.formula2) + "</formula>" : "") + "</cfRule>";
+      else if(cf.type === "dataBar") rule = '<cfRule type="dataBar" priority="' + (i + 1) + '"><dataBar><cfvo type="min"/><cfvo type="max"/><color rgb="FF638EC6"/></dataBar></cfRule>';
+      else if(cf.type === "duplicateValues") rule = '<cfRule type="duplicateValues" dxfId="0" priority="' + (i + 1) + '"/>';
+      else if(cf.type === "colorScale") rule = '<cfRule type="colorScale" priority="' + (i + 1) + '"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFF8696B"/><color rgb="FF63BE7B"/></colorScale></cfRule>';
+      else if(cf.type === "containsText") rule = '<cfRule type="containsText" dxfId="0" priority="' + (i + 1) + '" operator="containsText" text="' + xesc(cf.text) + '"><formula>NOT(ISERROR(SEARCH("' + xesc(cf.text) + '",' + cf.anchor + ")))</formula></cfRule>";
+      else if(cf.type === "top10") rule = '<cfRule type="top10" dxfId="0" priority="' + (i + 1) + '" rank="' + (cf.rank || 10) + '"/>';
+      else if(cf.type === "iconSet") rule = '<cfRule type="iconSet" priority="' + (i + 1) + '"><iconSet iconSet="3TrafficLights1"><cfvo type="percent" val="0"/><cfvo type="percent" val="33"/><cfvo type="percent" val="67"/></iconSet></cfRule>';
+      condFmt += '<conditionalFormatting sqref="' + cf.ref + '">' + rule + "</conditionalFormatting>";
+    });
+
+    let hyperlinks = "";
+    if(sh.hyperlinks && sh.hyperlinks.length){
+      hyperlinks = "<hyperlinks>" + sh.hyperlinks.map(hl => {
+        if(hl.location) return '<hyperlink ref="' + hl.cell + '" location="' + xesc(hl.location) + '" display="' + xesc(hl.display || hl.location) + '"/>';
+        const rid = relId();
+        sheetRels.push('<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="' + xesc(hl.target) + '" TargetMode="External"/>');
+        return '<hyperlink ref="' + hl.cell + '" r:id="' + rid + '"/>';
+      }).join("") + "</hyperlinks>";
+    }
+
+    const pageMargins = '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>';
+    let pageSetup = "";
+    if(sh.pageSetup){
+      const p = sh.pageSetup, bits = [];
+      if(p.orientation) bits.push('orientation="' + p.orientation + '"');
+      if(p.fitToWidth !== undefined) bits.push('fitToWidth="' + p.fitToWidth + '"');
+      if(p.fitToHeight !== undefined) bits.push('fitToHeight="' + p.fitToHeight + '"');
+      if(p.scale) bits.push('scale="' + p.scale + '"');
+      if(p.copies) bits.push('copies="' + p.copies + '"');
+      pageSetup = "<pageSetup " + bits.join(" ") + "/>";
+    }
+    let headerFooter = "";
+    if(sh.headerFooter){
+      const hf = sh.headerFooter;
+      headerFooter = "<headerFooter" + (hf.differentFirst ? ' differentFirst="1"' : "") + ">"
+        + (hf.oddHeader ? "<oddHeader>" + xesc(hf.oddHeader) + "</oddHeader>" : "")
+        + (hf.oddFooter ? "<oddFooter>" + xesc(hf.oddFooter) + "</oddFooter>" : "")
+        + (hf.firstHeader ? "<firstHeader>" + xesc(hf.firstHeader) + "</firstHeader>" : "")
+        + (hf.firstFooter ? "<firstFooter>" + xesc(hf.firstFooter) + "</firstFooter>" : "")
+        + "</headerFooter>";
+    }
+
+    /* notes (legacy) + threaded comments */
+    let legacyDrawing = "";
+    if((sh.notes && sh.notes.length) || (sh.threaded && sh.threaded.length)){
+      const noteCells = (sh.notes || []).map(n => ({cell: n.cell, text: n.text}))
+        .concat((sh.threaded || []).map(t => ({cell: t.cell, text: "[Threaded comment] " + t.text})));
+      commentNum++; vmlNum++; usesVml = true;
+      const cPath = "xl/comments" + commentNum + ".xml";
+      files.push({name: cPath, text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<comments xmlns="' + NS_MAIN + '"><authors><author>MO210 Lab</author></authors><commentList>'
+        + noteCells.map(n => '<comment ref="' + n.cell + '" authorId="0"><text><r><t xml:space="preserve">' + xesc(n.text) + "</t></r></text></comment>").join("")
+        + "</commentList></comments>"});
+      overrides.push([cPath, "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"]);
+      const vPath = "xl/drawings/vmlDrawing" + vmlNum + ".vml";
+      files.push({name: vPath, text:
+        '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">'
+        + '<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout>'
+        + '<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>'
+        + noteCells.map((n, i) => {
+            const p = parseRef(n.cell);
+            return '<v:shape id="_x0000_s' + (1025 + i) + '" type="#_x0000_t202" style="position:absolute;margin-left:80pt;margin-top:10pt;width:108pt;height:59pt;z-index:1;visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto"><v:fill color2="#ffffe1"/><v:shadow on="t" color="black" obscured="t"/><x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>1,15,0,2,3,15,4,2</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>' + (p.r - 1) + "</x:Row><x:Column>" + (p.c - 1) + "</x:Column></x:ClientData></v:shape>";
+          }).join("") + "</xml>"});
+      const ridC = relId();
+      sheetRels.push('<Relationship Id="' + ridC + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments' + commentNum + '.xml"/>');
+      const ridV = relId();
+      sheetRels.push('<Relationship Id="' + ridV + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing' + vmlNum + '.vml"/>');
+      legacyDrawing = '<legacyDrawing r:id="' + ridV + '"/>';
+      if(sh.threaded && sh.threaded.length){
+        tcNum++; usesPersons = true;
+        const tPath = "xl/threadedComments/threadedComment" + tcNum + ".xml";
+        files.push({name: tPath, text:
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments">'
+          + sh.threaded.map((t, i) => '<threadedComment ref="' + t.cell + '" personId="{11111111-1111-1111-1111-111111111111}" id="{2222222' + i + '-2222-2222-2222-222222222222}" done="0"><text>' + xesc(t.text) + "</text></threadedComment>").join("")
+          + "</ThreadedComments>"});
+        overrides.push([tPath, "application/vnd.ms-excel.threadedcomments+xml"]);
+        const ridT = relId();
+        sheetRels.push('<Relationship Id="' + ridT + '" Type="http://schemas.microsoft.com/office/2017/10/relationships/threadedComment" Target="../threadedComments/threadedComment' + tcNum + '.xml"/>');
+      }
+    }
+
+    /* embedded charts */
+    let drawing = "";
+    if(sh.charts && sh.charts.length){
+      drawNum++;
+      const drawPath = "xl/drawings/drawing" + drawNum + ".xml";
+      const drawRels = [];
+      const anchors = sh.charts.map((ch, k) => {
+        chartNum++;
+        const chartPath = "xl/charts/chart" + chartNum + ".xml";
+        files.push({name: chartPath, text: XL_chartXml(ch)});
+        overrides.push([chartPath, "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"]);
+        if(ch.styleParts){
+          const spath = "xl/charts/style" + chartNum + ".xml";
+          files.push({name: spath, text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cs:chartStyle xmlns:cs="http://schemas.microsoft.com/office/drawing/2012/chartStyle" id="201"/>'});
+          overrides.push([spath, "application/vnd.ms-office.chartstyle+xml"]);
+        }
+        drawRels.push('<Relationship Id="rId' + (k + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart' + chartNum + '.xml"/>');
+        const c0 = 7 + k * 9;
+        return "<xdr:twoCellAnchor><xdr:from><xdr:col>" + c0 + "</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>"
+          + "<xdr:to><xdr:col>" + (c0 + 8) + "</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>16</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>"
+          + '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="' + (k + 2) + '" name="Chart ' + (k + 1) + '"' + (ch.altText ? ' descr="' + xesc(ch.altText) + '"' : "") + "/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>"
+          + '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
+          + '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="' + NS_R + '" r:id="rId' + (k + 1) + '"/></a:graphicData></a:graphic>'
+          + "</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>";
+      }).join("");
+      files.push({name: drawPath, text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="' + NS_R + '">' + anchors + "</xdr:wsDr>"});
+      overrides.push([drawPath, "application/vnd.openxmlformats-officedocument.drawing+xml"]);
+      files.push({name: "xl/drawings/_rels/drawing" + drawNum + ".xml.rels", text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + drawRels.join("") + "</Relationships>"});
+      const ridD = relId();
+      sheetRels.push('<Relationship Id="' + ridD + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing' + drawNum + '.xml"/>');
+      drawing = '<drawing r:id="' + ridD + '"/>';
+    }
+
+    /* tables */
+    let tableParts = "";
+    if(sh.tables && sh.tables.length){
+      const tps = sh.tables.map(t => {
+        tableNum++;
+        const tPath = "xl/tables/table" + tableNum + ".xml";
+        const totalsAttr = t.totalsRow ? ' totalsRowCount="1"' : ' totalsRowShown="0"';
+        const dataRef = t.totalsRow ? t.dataRef : t.ref;    // ref incl. totals when present
+        files.push({name: tPath, text:
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<table xmlns="' + NS_MAIN + '" id="' + tableNum + '" name="' + xesc(t.name) + '" displayName="' + xesc(t.name) + '" ref="' + t.ref + '"' + totalsAttr + ">"
+          + '<autoFilter ref="' + (dataRef || t.ref) + '"' + "></autoFilter>"
+          + '<tableColumns count="' + t.cols.length + '">'
+          + t.cols.map((c, i) => '<tableColumn id="' + (i + 1) + '" name="' + xesc(c) + '"'
+              + (t.totalsRow && t.totalsRow.funcs && t.totalsRow.funcs[c] ? ' totalsRowFunction="' + t.totalsRow.funcs[c] + '"' : "")
+              + (t.totalsRow && t.totalsRow.label === c ? ' totalsRowLabel="Total"' : "") + "/>").join("")
+          + "</tableColumns>"
+          + '<tableStyleInfo name="' + xesc(t.styleName || "TableStyleMedium2") + '" showFirstColumn="' + (t.firstCol ? 1 : 0) + '" showLastColumn="' + (t.lastCol ? 1 : 0) + '" showRowStripes="' + (t.bandedRows === false ? 0 : 1) + '" showColumnStripes="' + (t.bandedCols ? 1 : 0) + '"/></table>'});
+        overrides.push([tPath, "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"]);
+        const rid = relId();
+        sheetRels.push('<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table' + tableNum + '.xml"/>');
+        return '<tablePart r:id="' + rid + '"/>';
+      });
+      tableParts = '<tableParts count="' + tps.length + '">' + tps.join("") + "</tableParts>";
+    }
+
+    /* sparklines */
+    let extLst = "";
+    if(sh.sparklines){
+      const sp = sh.sparklines;
+      extLst = '<extLst><ext uri="{05C60535-1F16-4fd2-B633-F4F36F0B64E0}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">'
+        + '<x14:sparklineGroups xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">'
+        + '<x14:sparklineGroup displayEmptyCellsAs="gap"' + (sp.type && sp.type !== "line" ? ' type="' + sp.type + '"' : "") + (sp.high ? ' high="1"' : "") + ">"
+        + '<x14:colorSeries rgb="FF376092"/><x14:colorNegative rgb="FFD00000"/><x14:colorAxis rgb="FF000000"/><x14:colorMarkers rgb="FFD00000"/><x14:colorFirst rgb="FFD00000"/><x14:colorLast rgb="FFD00000"/><x14:colorHigh rgb="FFD00000"/><x14:colorLow rgb="FFD00000"/>'
+        + "<x14:sparklines>" + sp.pairs.map(p => "<x14:sparkline><xm:f>" + xesc(p.data) + "</xm:f><xm:sqref>" + p.loc + "</xm:sqref></x14:sparkline>").join("") + "</x14:sparklines>"
+        + "</x14:sparklineGroup></x14:sparklineGroups></ext></extLst>";
+    }
+
+    const sheetPr = (sh.pageSetup && (sh.pageSetup.fitToWidth !== undefined || sh.pageSetup.fitToHeight !== undefined))
+      ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : "";
+
+    const wsPath = "xl/worksheets/sheet" + (si + 1) + ".xml";
+    files.push({name: wsPath, text:
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '">'
+      + sheetPr
+      + "<sheetViews>" + view + "</sheetViews>"
+      + '<sheetFormatPr defaultRowHeight="15"/>'
+      + cols
+      + "<sheetData>" + sheetData + "</sheetData>"
+      + autoFilter + merges + condFmt + hyperlinks
+      + pageMargins + pageSetup + headerFooter
+      + drawing + legacyDrawing + tableParts + extLst
+      + "</worksheet>"});
+    overrides.push([wsPath, "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"]);
+    if(sheetRels.length){
+      files.push({name: "xl/worksheets/_rels/sheet" + (si + 1) + ".xml.rels", text:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheetRels.join("") + "</Relationships>"});
+    }
+    const wbRid = "rId" + (wbRels.length + 1);
+    wbRels.push('<Relationship Id="' + wbRid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (si + 1) + '.xml"/>');
+    wbSheets.push('<sheet name="' + xesc(sh.name) + '" sheetId="' + (si + 1) + '" r:id="' + wbRid + '"/>');
+  });
+
+  /* defined names: user names + print areas/titles from sheets */
+  const dns = (spec.definedNames || []).map(d =>
+    '<definedName name="' + xesc(d.name) + '"' + (d.hidden ? ' hidden="1"' : "") + ">" + xesc(d.ref) + "</definedName>");
+  spec.sheets.forEach((sh, si) => {
+    if(sh.printArea) dns.push('<definedName name="_xlnm.Print_Area" localSheetId="' + si + "\">'" + sh.name.replace(/'/g, "''") + "'!" + sh.printArea + "</definedName>");
+    if(sh.printTitles) dns.push('<definedName name="_xlnm.Print_Titles" localSheetId="' + si + "\">'" + sh.name.replace(/'/g, "''") + "'!" + sh.printTitles + "</definedName>");
+  });
+
+  const stylesRid = "rId" + (wbRels.length + 1);
+  wbRels.push('<Relationship Id="' + stylesRid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>');
+  if(usesPersons){
+    files.push({name: "xl/persons/person.xml", text:
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><personList xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><person displayName="MO210 Lab" id="{11111111-1111-1111-1111-111111111111}" userId="MO210 Lab" providerId="None"/></personList>'});
+    overrides.push(["xl/persons/person.xml", "application/vnd.ms-excel.person+xml"]);
+    wbRels.push('<Relationship Id="rId' + (wbRels.length + 1) + '" Type="http://schemas.microsoft.com/office/2017/10/relationships/person" Target="persons/person.xml"/>');
+  }
+
+  files.push({name: "xl/workbook.xml", text:
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="' + NS_MAIN + '" xmlns:r="' + NS_R + '">'
+    + "<sheets>" + wbSheets.join("") + "</sheets>"
+    + (dns.length ? "<definedNames>" + dns.join("") + "</definedNames>" : "")
+    + '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'});
+  files.push({name: "xl/_rels/workbook.xml.rels", text:
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + wbRels.join("") + "</Relationships>"});
+  files.push({name: "xl/styles.xml", text: styles.xml()});
+
+  const core = spec.core || {};
+  files.push({name: "docProps/core.xml", text:
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+    + "<dc:creator>" + xesc(core.creator || "") + "</dc:creator>"
+    + "<dc:title>" + xesc(core.title || "") + "</dc:title>"
+    + "<cp:keywords>" + xesc(core.keywords || "") + "</cp:keywords>"
+    + "<cp:category>" + xesc(core.category || "") + "</cp:category>"
+    + '<dcterms:created xsi:type="dcterms:W3CDTF">2025-01-01T00:00:00Z</dcterms:created>'
+    + '<dcterms:modified xsi:type="dcterms:W3CDTF">2025-01-01T00:00:00Z</dcterms:modified></cp:coreProperties>'});
+  files.push({name: "docProps/app.xml", text:
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>MO210 Study Lab</Application></Properties>'});
+  files.push({name: "_rels/.rels", text:
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+    + '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>'});
+
+  const ct = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
+    '<Default Extension="xml" ContentType="application/xml"/>'];
+  if(usesVml) ct.push('<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>');
+  ct.push('<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>');
+  ct.push('<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>');
+  ct.push('<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>');
+  ct.push('<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>');
+  overrides.forEach(([p, t]) => ct.push('<Override PartName="/' + p + '" ContentType="' + t + '"/>'));
+  ct.push("</Types>");
+  files.unshift({name: "[Content_Types].xml", text: ct.join("")});
+
+  return zipBuild(files);
+}
+/* ============================================================
+   XLSX ENGINE part 3 — reader. Parses an uploaded workbook
+   (ours or Excel's) into a model the checkers grade against.
+   ============================================================ */
+const XL_BUILTIN_FMT = {0:"General",1:"0",2:"0.00",3:"#,##0",4:"#,##0.00",9:"0%",10:"0.00%",11:"0.00E+00",
+  14:"m/d/yyyy",15:"d-mmm-yy",16:"d-mmm",17:"mmm-yy",18:"h:mm AM/PM",19:"h:mm:ss AM/PM",20:"h:mm",21:"h:mm:ss",
+  22:"m/d/yyyy h:mm",37:"#,##0 ;(#,##0)",38:"#,##0 ;[Red](#,##0)",39:"#,##0.00;(#,##0.00)",40:"#,##0.00;[Red](#,##0.00)",
+  43:'_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)',44:'_("$"* #,##0.00_);_("$"* (#,##0.00);_("$"* "-"??_);_(@_)',
+  45:"mm:ss",46:"[h]:mm:ss",47:"mmss.0",48:"##0.0E+0",49:"@"};
+
+async function XL_read(arrayBuffer){
+  const parts = await zipRead(arrayBuffer);
+  const get = name => parts.get(name);
+  const getXml = name => { const b = get(name); return b ? parseXml(b) : null; };
+  const wbDoc = getXml("xl/workbook.xml");
+  if(!wbDoc || q1(wbDoc, "parsererror")) throw new Error("not-xlsx");
+
+  /* shared strings */
+  const shared = [];
+  const ssDoc = getXml("xl/sharedStrings.xml");
+  if(ssDoc) qa(ssDoc, "si").forEach(si => {
+    let text = "";
+    qa(si, "t").forEach(t => { text += t.textContent; });
+    shared.push(text);
+  });
+
+  /* styles */
+  const stDoc = getXml("xl/styles.xml");
+  const numFmtMap = Object.assign({}, XL_BUILTIN_FMT);
+  const fonts = [], fills = [], xfs = [], styleXfs = [], styleNames = {};
+  if(stDoc){
+    const nf = q1(stDoc, "numFmts");
+    if(nf) qa(nf, "numFmt").forEach(n => { numFmtMap[+attr(n, "numFmtId")] = attr(n, "formatCode", ""); });
+    const fs = q1(stDoc, "fonts");
+    if(fs) qa(fs, "font").forEach(f => fonts.push({
+      bold: !!q1(f, "b"), size: q1(f, "sz") ? +attr(q1(f, "sz"), "val") : 11,
+      color: q1(f, "color") ? attr(q1(f, "color"), "rgb", "") : ""
+    }));
+    const fl = q1(stDoc, "fills");
+    if(fl) qa(fl, "fill").forEach(f => {
+      const p = q1(f, "patternFill");
+      const fg = p ? q1(p, "fgColor") : null;
+      fills.push({pattern: p ? attr(p, "patternType", "none") : "none", rgb: fg ? attr(fg, "rgb", "") : ""});
+    });
+    const cx = q1(stDoc, "cellXfs");
+    if(cx) qa(cx, "xf").forEach(x => {
+      const al = q1(x, "alignment");
+      xfs.push({
+        numFmtId: +attr(x, "numFmtId", "0"), fontId: +attr(x, "fontId", "0"), fillId: +attr(x, "fillId", "0"),
+        xfId: +attr(x, "xfId", "0"),
+        h: al ? attr(al, "horizontal", "") : "", v: al ? attr(al, "vertical", "") : "",
+        wrap: al ? attr(al, "wrapText", "0") === "1" : false,
+        rot: al ? +attr(al, "textRotation", "0") : 0,
+        indent: al ? +attr(al, "indent", "0") : 0
+      });
+    });
+    const cs = q1(stDoc, "cellStyles");
+    if(cs) qa(cs, "cellStyle").forEach(c => { styleNames[+attr(c, "xfId", "0")] = attr(c, "name", ""); });
+  }
+  function resolveStyle(sIdx){
+    const xf = xfs[sIdx || 0] || {numFmtId:0, fontId:0, fillId:0, xfId:0, wrap:false, rot:0, indent:0, h:"", v:""};
+    const font = fonts[xf.fontId] || {bold:false};
+    const fill = fills[xf.fillId] || {pattern:"none", rgb:""};
+    return {
+      fmt: numFmtMap[xf.numFmtId] !== undefined ? numFmtMap[xf.numFmtId] : "General",
+      bold: font.bold, fillRgb: fill.pattern === "none" ? "" : fill.rgb,
+      wrap: xf.wrap, rot: xf.rot, indent: xf.indent, h: xf.h, v: xf.v,
+      styleName: styleNames[xf.xfId] || "Normal"
+    };
+  }
+
+  /* workbook-level */
+  const model = { sheets: [], sheetByName: {}, definedNames: [], tables: [], charts: [], core: {},
+                  chartStyleParts: 0, resolveStyle };
+  for(const name of parts.keys()) if(/^xl\/charts\/(style|colors)\d+\.xml$/.test(name)) model.chartStyleParts++;
+
+  qa(wbDoc, "definedName").forEach(d => model.definedNames.push({
+    name: attr(d, "name", ""), ref: d.textContent,
+    localSheetId: d.hasAttribute("localSheetId") ? +attr(d, "localSheetId") : null,
+    hidden: attr(d, "hidden", "0") === "1"
+  }));
+  const marker = model.definedNames.map(d => /^MO210_LAB_C(\d+)_V(\d+)$/.exec(d.name)).find(Boolean);
+  model.marker = marker ? {cls: +marker[1], ver: +marker[2]} : null;
+
+  const coreDoc = getXml("docProps/core.xml");
+  if(coreDoc){
+    model.core.creator = (q1(coreDoc, "creator") || {}).textContent || "";
+    model.core.title = (q1(coreDoc, "title") || {}).textContent || "";
+    model.core.keywords = (q1(coreDoc, "keywords") || {}).textContent || "";
+    model.core.category = (q1(coreDoc, "category") || {}).textContent || "";
+  }
+
+  /* workbook rels: sheet name -> part path */
+  const wbRels = {};
+  const wbRelsDoc = getXml("xl/_rels/workbook.xml.rels");
+  if(wbRelsDoc) qa(wbRelsDoc, "Relationship").forEach(r => {
+    wbRels[attr(r, "Id")] = { target: attr(r, "Target", ""), type: attr(r, "Type", "") };
+  });
+  const resolvePath = (base, target) => {
+    if(target.startsWith("/")) return target.slice(1);
+    const stack = base.split("/"); stack.pop();
+    target.split("/").forEach(seg => { if(seg === "..") stack.pop(); else if(seg !== ".") stack.push(seg); });
+    return stack.join("/");
+  };
+
+  const sheetEls = qa(q1(wbDoc, "sheets"), "sheet");
+  let wsIndex = -1;
+  for(const sEl of sheetEls){
+    wsIndex++;
+    const sname = attr(sEl, "name", "");
+    const rid = sEl.getAttributeNS(NS_R, "id") || attr(sEl, "r:id", "");
+    const rel = wbRels[rid] || {target:"", type:""};
+    const path = resolvePath("xl/workbook.xml", rel.target);
+    const isChartsheet = /chartsheet/.test(rel.type) || /chartsheets\//.test(rel.target);
+    const sheet = { name: sname, index: wsIndex, isChartsheet, cells: {}, merges: [], freeze: null, split: false,
+      view: "normal", showFormulas: false, autoFilter: null, hiddenRows: new Set(), hiddenCols: new Set(),
+      rowH: {}, colW: {}, condFmt: [], hyperlinks: [], pageSetup: {}, headerFooter: null,
+      sparkGroups: [], notes: {}, threaded: {}, charts: [], tables: [] };
+    model.sheets.push(sheet);
+    model.sheetByName[sname] = sheet;
+
+    const doc = getXml(path);
+    if(!doc) continue;
+
+    /* sheet rels */
+    const relsPath = path.replace(/([^\/]+)$/, "_rels/$1.rels");
+    const relsDoc = getXml(relsPath);
+    const rels = {};
+    if(relsDoc) qa(relsDoc, "Relationship").forEach(r => {
+      rels[attr(r, "Id")] = { target: attr(r, "Target", ""), type: attr(r, "Type", ""), mode: attr(r, "TargetMode", "") };
+    });
+
+    if(isChartsheet){
+      const dr = q1(doc, "drawing");
+      if(dr){
+        const drel = rels[dr.getAttributeNS(NS_R, "id") || attr(dr, "r:id", "")];
+        if(drel) readDrawing(resolvePath(path, drel.target), sheet);
+      }
+      continue;
+    }
+
+    /* sheetViews */
+    const sv = q1(doc, "sheetView");
+    if(sv){
+      sheet.view = attr(sv, "view", "normal");
+      sheet.showFormulas = attr(sv, "showFormulas", "0") === "1";
+      const pane = q1(sv, "pane");
+      if(pane){
+        const state = attr(pane, "state", "");
+        if(state === "frozen" || state === "frozenSplit")
+          sheet.freeze = { x: +attr(pane, "xSplit", "0"), y: +attr(pane, "ySplit", "0") };
+        else sheet.split = true;
+      }
+    }
+    /* cols */
+    qa(doc, "col").forEach(c => {
+      const min = +attr(c, "min"), max = +attr(c, "max");
+      for(let i = min; i <= Math.min(max, min + 50); i++){
+        if(attr(c, "hidden", "0") === "1") sheet.hiddenCols.add(numToCol(i));
+        if(attr(c, "customWidth", "0") === "1" || c.hasAttribute("width")) sheet.colW[numToCol(i)] = +attr(c, "width", "0");
+      }
+    });
+    /* rows + cells */
+    qa(doc, "row").forEach(rEl => {
+      const rn = +attr(rEl, "r");
+      if(attr(rEl, "hidden", "0") === "1") sheet.hiddenRows.add(rn);
+      if(attr(rEl, "customHeight", "0") === "1" && rEl.hasAttribute("ht")) sheet.rowH[rn] = +attr(rEl, "ht");
+      qa(rEl, "c").forEach(cEl => {
+        const ref = attr(cEl, "r", "");
+        const t = attr(cEl, "t", "n");
+        const s = +attr(cEl, "s", "0");
+        const fEl = q1(cEl, "f");
+        const vEl = q1(cEl, "v");
+        let v, isNum = false;
+        if(t === "s"){ v = shared[+((vEl || {}).textContent || 0)]; }
+        else if(t === "inlineStr"){ const is = q1(cEl, "is"); v = is ? qa(is, "t").map(x => x.textContent).join("") : ""; }
+        else if(t === "str"){ v = vEl ? vEl.textContent : ""; }
+        else if(t === "b"){ v = vEl && vEl.textContent === "1"; }
+        else if(t === "e"){ v = vEl ? vEl.textContent : "#ERR"; }
+        else { if(vEl){ v = +vEl.textContent; isNum = true; } }
+        sheet.cells[ref] = { v, isNum, f: fEl ? fEl.textContent : null, s };
+      });
+    });
+    /* autoFilter (sheet-level) */
+    const af = q1(doc, "autoFilter");
+    if(af && af.parentNode.localName === "worksheet")
+      sheet.autoFilter = { ref: attr(af, "ref", ""), hasCriteria: qa(af, "filterColumn").length > 0 };
+    /* merges */
+    qa(doc, "mergeCell").forEach(m => sheet.merges.push(attr(m, "ref", "")));
+    /* conditional formatting */
+    qa(doc, "conditionalFormatting").forEach(cf => {
+      const sqref = attr(cf, "sqref", "");
+      qa(cf, "cfRule").forEach(rule => sheet.condFmt.push({
+        sqref, type: attr(rule, "type", ""), op: attr(rule, "operator", ""),
+        rank: attr(rule, "rank", ""), text: attr(rule, "text", ""),
+        formulas: qa(rule, "formula").map(f => f.textContent)
+      }));
+    });
+    /* hyperlinks */
+    qa(doc, "hyperlink").forEach(h => {
+      const rid2 = h.getAttributeNS(NS_R, "id") || attr(h, "r:id", "");
+      const rel2 = rels[rid2];
+      sheet.hyperlinks.push({
+        ref: attr(h, "ref", ""), location: attr(h, "location", ""),
+        target: rel2 ? rel2.target : "", external: !!rel2
+      });
+    });
+    /* pageSetup + headerFooter */
+    const ps = q1(doc, "pageSetup");
+    if(ps) sheet.pageSetup = {
+      orientation: attr(ps, "orientation", "portrait"),
+      fitToWidth: ps.hasAttribute("fitToWidth") ? +attr(ps, "fitToWidth") : null,
+      fitToHeight: ps.hasAttribute("fitToHeight") ? +attr(ps, "fitToHeight") : null,
+      scale: ps.hasAttribute("scale") ? +attr(ps, "scale") : null,
+      copies: ps.hasAttribute("copies") ? +attr(ps, "copies") : 1
+    };
+    const spr = q1(doc, "pageSetUpPr");
+    if(spr) sheet.pageSetup.fitToPage = attr(spr, "fitToPage", "0") === "1";
+    const hf = q1(doc, "headerFooter");
+    if(hf) sheet.headerFooter = {
+      differentFirst: attr(hf, "differentFirst", "0") === "1",
+      oddHeader: (q1(hf, "oddHeader") || {}).textContent || "",
+      oddFooter: (q1(hf, "oddFooter") || {}).textContent || "",
+      firstHeader: (q1(hf, "firstHeader") || {}).textContent || "",
+      firstFooter: (q1(hf, "firstFooter") || {}).textContent || ""
+    };
+    /* sparklines (x14) */
+    qa(doc, "sparklineGroup").forEach(g => {
+      const grp = { type: attr(g, "type", "line"), high: attr(g, "high", "0") === "1", pairs: [] };
+      qa(g, "sparkline").forEach(sp => {
+        const f = q1(sp, "f"), sq = q1(sp, "sqref");
+        grp.pairs.push({ data: f ? f.textContent : "", loc: sq ? sq.textContent : "" });
+      });
+      sheet.sparkGroups.push(grp);
+    });
+    /* comments + threaded comments via rels */
+    for(const rid2 of Object.keys(rels)){
+      const r = rels[rid2];
+      if(/relationships\/comments$/.test(r.type)){
+        const cDoc = getXml(resolvePath(path, r.target));
+        if(cDoc) qa(cDoc, "comment").forEach(c => {
+          const txt = qa(c, "t").map(t => t.textContent).join("");
+          sheet.notes[attr(c, "ref", "")] = txt;
+        });
+      }
+      if(/threadedComment$/.test(r.type)){
+        const tDoc = getXml(resolvePath(path, r.target));
+        if(tDoc) qa(tDoc, "threadedComment").forEach(c => {
+          const txt = (q1(c, "text") || {}).textContent || "";
+          const ref = attr(c, "ref", "");
+          if(!sheet.threaded[ref]) sheet.threaded[ref] = txt;
+        });
+      }
+      if(/relationships\/table$/.test(r.type)){
+        const tDoc = getXml(resolvePath(path, r.target));
+        if(tDoc){
+          const tEl = q1(tDoc, "table");
+          const tafEl = q1(tDoc, "autoFilter");
+          const tbl = {
+            sheet: sname, name: attr(tEl, "displayName", attr(tEl, "name", "")),
+            ref: attr(tEl, "ref", ""), totalsRowCount: +attr(tEl, "totalsRowCount", "0"),
+            cols: qa(tDoc, "tableColumn").map(c => ({ name: attr(c, "name", ""), fn: attr(c, "totalsRowFunction", "") })),
+            styleName: "", bandedRows: false, bandedCols: false, firstCol: false, lastCol: false,
+            hasFilterCriteria: tafEl ? qa(tafEl, "filterColumn").length > 0 : false
+          };
+          const tsi = q1(tDoc, "tableStyleInfo");
+          if(tsi){
+            tbl.styleName = attr(tsi, "name", "");
+            tbl.bandedRows = attr(tsi, "showRowStripes", "0") === "1";
+            tbl.bandedCols = attr(tsi, "showColumnStripes", "0") === "1";
+            tbl.firstCol = attr(tsi, "showFirstColumn", "0") === "1";
+            tbl.lastCol = attr(tsi, "showLastColumn", "0") === "1";
+          }
+          sheet.tables.push(tbl);
+          model.tables.push(tbl);
+        }
+      }
+    }
+    /* drawing -> charts + alt text */
+    const dr = q1(doc, "drawing");
+    if(dr){
+      const drel = rels[dr.getAttributeNS(NS_R, "id") || attr(dr, "r:id", "")];
+      if(drel) readDrawing(resolvePath(path, drel.target), sheet);
+    }
+  }
+
+  function readDrawing(drawPath, sheet){
+    const dDoc = getXml(drawPath);
+    if(!dDoc) return;
+    const dRels = {};
+    const dRelsDoc = getXml(drawPath.replace(/([^\/]+)$/, "_rels/$1.rels"));
+    if(dRelsDoc) qa(dRelsDoc, "Relationship").forEach(r => { dRels[attr(r, "Id")] = attr(r, "Target", ""); });
+    qa(dDoc, "graphicFrame").forEach(gf => {
+      const pr = q1(gf, "cNvPr");
+      const alt = pr ? attr(pr, "descr", "") : "";
+      const chEl = qa(gf, "chart").find(c => c.namespaceURI && /chart/.test(c.namespaceURI));
+      if(!chEl) return;
+      const rid = chEl.getAttributeNS(NS_R, "id") || attr(chEl, "r:id", "");
+      const chartPath = dRels[rid] ? resolvePath(drawPath, dRels[rid]) : null;
+      if(!chartPath) return;
+      const cDoc = getXml(chartPath);
+      if(!cDoc) return;
+      const chart = { sheet: sheet.name, isChartsheet: sheet.isChartsheet, altText: alt,
+        type: "", series: [], title: "", axTitles: [], dataLabels: false, legend: false, dTable: false, styleVal: null };
+      const plot = q1(cDoc, "plotArea");
+      if(q1(plot, "barChart")) chart.type = "col";
+      else if(q1(plot, "lineChart")) chart.type = "line";
+      else if(q1(plot, "pieChart")) chart.type = "pie";
+      else if(q1(plot, "bar3DChart")) chart.type = "col";
+      else if(q1(plot, "areaChart")) chart.type = "area";
+      qa(plot, "ser").forEach(ser => {
+        const val = q1(ser, "val"), cat = q1(ser, "cat");
+        chart.series.push({
+          valRef: val ? ((q1(val, "f") || {}).textContent || "") : "",
+          catRef: cat ? ((q1(cat, "f") || {}).textContent || "") : ""
+        });
+      });
+      const chartEl = q1(cDoc, "chart");
+      const titleEl = qa(chartEl, "title").find(t => t.parentNode === chartEl);
+      if(titleEl) chart.title = qa(titleEl, "t").map(x => x.textContent).join("");
+      ["catAx", "valAx"].forEach(axName => qa(plot, axName).forEach(ax => {
+        const at = q1(ax, "title");
+        if(at) chart.axTitles.push(qa(at, "t").map(x => x.textContent).join(""));
+      }));
+      chart.dataLabels = qa(cDoc, "dLbls").some(d => qa(d, "showVal").some(sv2 => attr(sv2, "val", "0") === "1"));
+      chart.legend = !!q1(cDoc, "legend");
+      chart.dTable = !!q1(cDoc, "dTable");
+      const styleEl = qa(cDoc, "style").find(s => s.parentNode.localName === "chartSpace");
+      if(styleEl) chart.styleVal = +attr(styleEl, "val", "0");
+      sheet.charts.push(chart);
+      model.charts.push(chart);
+    });
+  }
+
+  return model;
+}
+/* ============================================================
+   LAB CHECKERS — declarative registry. Each checker returns
+   {pass, found, expected} built from what the parser saw.
+   ============================================================ */
+function normFormulaX(f){
+  if(f === null || f === undefined) return "";
+  let t = String(f).toUpperCase().replace(/\s+/g, "");
+  t = t.replace(/^=/, "").replace(/_XLFN\./g, "").replace(/_XLWS\./g, "");
+  t = t.replace(/\[\[#THISROW\],\[([^\]]+)\]\]/g, "[@$1]");   // Excel's stored form of [@Col]
+  t = t.replace(/^@/, "");
+  return t;
+}
+function sheetOf(model, name){ return model.sheetByName[name] || null; }
+function cellOf(model, sheetName, ref){
+  const sh = sheetOf(model, sheetName);
+  return sh ? (sh.cells[ref] || null) : null;
+}
+function fmtVal(v){
+  if(v === null || v === undefined) return "(empty)";
+  return typeof v === "number" ? String(Math.round(v * 1e6) / 1e6) : "“" + v + "”";
+}
+function refInSqref(sqref, ref){
+  return normRange(sqref).split(/\s+/).some(part => {
+    if(part.includes(":")){
+      const [a, b] = part.split(":").map(parseRef);
+      const rs = ref.includes(":") ? ref.split(":").map(parseRef) : [parseRef(ref), parseRef(ref)];
+      return a && b && rs[0] && a.c <= rs[0].c && rs[1].c <= b.c && a.r <= rs[0].r && rs[1].r <= b.r;
+    }
+    return part === normRange(ref);
+  });
+}
+
+const CHECKERS = {
+
+  formulaAt(model, c){
+    const pairs = c.pairs || [{cell: c.cell, accept: c.accept}];
+    const founds = [], fails = [];
+    for(const p of pairs){
+      const cell = cellOf(model, c.sheet, p.cell);
+      const f = cell ? cell.f : null;
+      const norm = normFormulaX(f);
+      const ok = p.accept.some(a => normFormulaX(a) === norm) && norm !== "";
+      founds.push(p.cell + ": " + (f ? "=" + f : (cell && cell.v !== undefined && cell.v !== null ? "the value " + fmtVal(cell.v) + " (no formula)" : "empty")));
+      if(!ok) fails.push(p);
+    }
+    return { pass: fails.length === 0,
+      found: "Found " + founds.join("; "),
+      expected: "Expected " + pairs.map(p => p.cell + ": " + p.accept[0] + (p.accept.length > 1 ? " (or equivalent)" : "")).join("; ") };
+  },
+
+  valueAt(model, c){
+    const cells = c.cells || [{cell: c.cell, equals: c.equals, num: c.num}];
+    const founds = [], fails = [];
+    for(const p of cells){
+      const cell = cellOf(model, c.sheet, p.cell);
+      const v = cell ? cell.v : undefined;
+      let ok;
+      if(p.empty) ok = v === undefined || v === null || v === "";
+      else if(p.num !== undefined) ok = typeof v === "number" && Math.abs(v - p.num) < 1e-6;
+      else ok = String(v ?? "").trim().toLowerCase() === String(p.equals).trim().toLowerCase();
+      if(!p.empty && ok && c.noFormula && cell && cell.f) ok = false;
+      founds.push(p.cell + "=" + fmtVal(v) + (cell && cell.f ? " (formula =" + cell.f + ")" : ""));
+      if(!ok) fails.push(p);
+    }
+    return { pass: fails.length === 0,
+      found: "Found " + founds.join(", "),
+      expected: "Expected " + cells.map(p => p.cell + "=" + (p.empty ? "(empty)" : fmtVal(p.num !== undefined ? p.num : p.equals))).join(", ") + (c.noFormula ? " as plain values (no formulas)" : "") };
+  },
+
+  numberFormatAt(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const cell = sh ? sh.cells[c.cell] : null;
+    const st = cell ? model.resolveStyle(cell.s) : null;
+    const code = st ? st.fmt : "General";
+    let ok = true;
+    (c.mustMatch || []).forEach(re => { if(!new RegExp(re).test(code)) ok = false; });
+    (c.mustNot || []).forEach(re => { if(new RegExp(re).test(code)) ok = false; });
+    return { pass: !!cell && ok,
+      found: "Found number format code “" + code + "” at " + c.cell,
+      expected: "Expected " + c.desc };
+  },
+
+  styleAt(model, c){
+    const cells = c.cells || [{sheet: c.sheet, cell: c.cell}];
+    const founds = [], fails = [];
+    for(const p of cells){
+      const sh = sheetOf(model, p.sheet || c.sheet);
+      const cell = sh ? sh.cells[p.cell] : null;
+      const st = cell ? model.resolveStyle(cell.s) : model.resolveStyle(0);
+      let ok = true, desc = [];
+      if(c.expect.fillRgb !== undefined){
+        const want = c.expect.fillRgb.toUpperCase();
+        ok = ok && st.fillRgb.toUpperCase().includes(want);
+        desc.push("fill " + (st.fillRgb || "none"));
+      }
+      if(c.expect.bold !== undefined){ ok = ok && st.bold === c.expect.bold; desc.push(st.bold ? "bold" : "not bold"); }
+      if(c.expect.h !== undefined){ ok = ok && st.h === c.expect.h; desc.push("horizontal align " + (st.h || "default")); }
+      if(c.expect.indentMin !== undefined){ ok = ok && st.indent >= c.expect.indentMin; desc.push("indent " + st.indent); }
+      if(c.expect.styleName !== undefined){ ok = ok && st.styleName === c.expect.styleName; desc.push("cell style “" + st.styleName + "”"); }
+      if(c.expect.isDefault){
+        ok = ok && st.fmt === "General" && !st.fillRgb && !st.bold && !st.wrap && st.indent === 0;
+        desc.push("format “" + st.fmt + "”" + (st.fillRgb ? ", a fill" : "") + (st.bold ? ", bold" : ""));
+      }
+      if(c.expect.hasValue && (!cell || cell.v === undefined || cell.v === null)) ok = false;
+      founds.push((p.sheet ? p.sheet + "!" : "") + p.cell + ": " + desc.join(", "));
+      if(!ok) fails.push(p);
+    }
+    return { pass: fails.length === 0, found: "Found " + founds.join("; "), expected: "Expected " + c.desc };
+  },
+
+  wrapOn(model, c){
+    const cell = cellOf(model, c.sheet, c.cell);
+    const st = cell ? model.resolveStyle(cell.s) : null;
+    return { pass: !!st && st.wrap,
+      found: "Found wrap text " + (st && st.wrap ? "ON" : "OFF") + " at " + c.cell,
+      expected: "Expected Wrap Text enabled on " + c.cell };
+  },
+
+  orientationAt(model, c){
+    const cell = cellOf(model, c.sheet, c.cell);
+    const st = cell ? model.resolveStyle(cell.s) : null;
+    const rot = st ? st.rot : 0;
+    return { pass: rot === c.degrees,
+      found: "Found text rotation " + rot + "° at " + c.cell,
+      expected: "Expected " + c.degrees + "° rotation" };
+  },
+
+  mergedRange(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const found = sh ? sh.merges.map(normRange) : [];
+    return { pass: found.includes(normRange(c.ref)),
+      found: found.length ? "Found merged range(s): " + found.join(", ") : "Found no merged cells on " + c.sheet,
+      expected: "Expected " + c.ref + " merged into one cell" };
+  },
+
+  rowHeight(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const h = sh ? sh.rowH[c.row] : undefined;
+    return { pass: h !== undefined && Math.abs(h - c.equals) <= (c.tol || 0.8),
+      found: "Found row " + c.row + " height " + (h === undefined ? "default (15)" : h),
+      expected: "Expected exactly " + c.equals };
+  },
+
+  colWidth(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const cols2 = c.cols || [c.col];
+    const founds = [], fails = [];
+    cols2.forEach(col => {
+      const w = sh ? sh.colW[col] : undefined;
+      const ok = w !== undefined && Math.abs(w - c.equals) <= (c.tol || 1.2);
+      founds.push(col + "=" + (w === undefined ? "default (8.43)" : w));
+      if(!ok) fails.push(col);
+    });
+    return { pass: fails.length === 0,
+      found: "Found column width(s) " + founds.join(", "),
+      expected: "Expected width " + c.equals + " on " + cols2.join(", ") };
+  },
+
+  hiddenRowOrCol(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const ok = c.row ? (sh && sh.hiddenRows.has(c.row)) : (sh && sh.hiddenCols.has(c.col));
+    return { pass: !!ok,
+      found: "Found " + (c.row ? "row " + c.row : "column " + c.col) + (ok ? " hidden" : " visible"),
+      expected: "Expected it hidden" };
+  },
+
+  freezePanes(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const f = sh ? sh.freeze : null;
+    return { pass: !!f && (f.x || 0) === (c.x || 0) && (f.y || 0) === (c.y || 0),
+      found: f ? "Found frozen panes at xSplit=" + (f.x || 0) + ", ySplit=" + (f.y || 0) + " (rows above " + ((f.y || 0) + 1) + " frozen)" : "Found no frozen panes on " + c.sheet,
+      expected: "Expected xSplit=" + (c.x || 0) + ", ySplit=" + (c.y || 0) + " — select " + makeRef((c.x || 0) + 1, (c.y || 0) + 1) + " then Freeze Panes" };
+  },
+
+  splitPane(model, c){
+    const sh = sheetOf(model, c.sheet);
+    return { pass: !!sh && sh.split,
+      found: sh && sh.split ? "Found a split window on " + c.sheet : "Found no split (and no split pane) on " + c.sheet,
+      expected: "Expected the window split into panes (View > Split)" };
+  },
+
+  sheetViewType(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const v = sh ? sh.view : "?";
+    return { pass: v === c.view,
+      found: "Found view “" + v + "” on " + c.sheet,
+      expected: "Expected “" + c.view + "”" };
+  },
+
+  showFormulasOn(model, c){
+    const sh = sheetOf(model, c.sheet);
+    return { pass: !!sh && sh.showFormulas,
+      found: "Found Show Formulas " + (sh && sh.showFormulas ? "ON" : "OFF") + " for " + c.sheet,
+      expected: "Expected Show Formulas ON (Ctrl+`)" };
+  },
+
+  namedRangeExists(model, c){
+    const dn = model.definedNames.find(d => d.name.toLowerCase() === c.name.toLowerCase());
+    const ok = !!dn && (!c.refIncludes || normRange(dn.ref).includes(normRange(c.refIncludes)));
+    return { pass: ok,
+      found: dn ? "Found name “" + dn.name + "” referring to " + dn.ref : "Found no defined name “" + c.name + "” (names: " + (model.definedNames.filter(d => !d.hidden && !d.name.startsWith("_xlnm")).map(d => d.name).join(", ") || "none") + ")",
+      expected: "Expected the name " + c.name + " referring to " + c.refIncludes };
+  },
+
+  tableConfig(model, c){
+    const tables = model.tables.filter(t => t.sheet === c.sheet);
+    if(tables.length === 0) return { pass: false, found: "Found no table on the " + c.sheet + " sheet", expected: c.desc };
+    const results = tables.map(t => {
+      let ok = true;
+      if(c.refStartsWith && !normRange(t.ref).startsWith(normRange(c.refStartsWith))) ok = false;
+      if(c.minRows){ const m = /:([A-Z]+)(\d+)$/i.exec(t.ref); if(!m || +m[2] < c.minRows) ok = false; }
+      if(c.styleName && t.styleName !== c.styleName) ok = false;
+      if(c.bandedRows !== undefined && t.bandedRows !== c.bandedRows) ok = false;
+      if(c.totalsRowOn && t.totalsRowCount < 1) ok = false;
+      if(c.totalsFunc){
+        const col = t.cols.find(x => x.name.toLowerCase() === c.totalsFunc.col.toLowerCase());
+        if(!col || col.fn !== c.totalsFunc.fn) ok = false;
+      }
+      if(c.hasColumn && !t.cols.some(x => x.name.toLowerCase() === c.hasColumn.toLowerCase())) ok = false;
+      return ok;
+    });
+    const t0 = tables[0];
+    return { pass: results.some(Boolean),
+      found: "Found table “" + t0.name + "” ref " + t0.ref + ", style " + (t0.styleName || "(none)") + ", banded rows " + (t0.bandedRows ? "on" : "off")
+        + (t0.totalsRowCount ? ", totals row on (" + t0.cols.filter(x => x.fn).map(x => x.name + ":" + x.fn).join(", ") + ")" : ", totals row off")
+        + ", columns: " + t0.cols.map(x => x.name).join("/"),
+      expected: c.desc };
+  },
+
+  noTableOn(model, c){
+    const tables = model.tables.filter(t => t.sheet === c.sheet);
+    return { pass: tables.length === 0,
+      found: tables.length ? "Found table “" + tables[0].name + "” still on " + c.sheet : "Found no table on " + c.sheet,
+      expected: "Expected the table converted to a normal range (no table remains)" };
+  },
+
+  sorted(model, c){
+    const sh = sheetOf(model, c.sheet);
+    if(!sh) return { pass: false, found: "Sheet " + c.sheet + " missing", expected: c.desc };
+    const vals = [];
+    for(let r = c.rows[0]; r <= c.rows[1]; r++){
+      const cell = sh.cells[c.col + r];
+      vals.push(cell ? cell.v : undefined);
+    }
+    let ok = true;
+    if(c.thenCol){
+      const groups = [];
+      for(let r = c.rows[0]; r <= c.rows[1]; r++){
+        const a = (sh.cells[c.col + r] || {}).v, b2 = (sh.cells[c.thenCol + r] || {}).v;
+        groups.push([a, b2]);
+      }
+      for(let i = 1; i < groups.length; i++){
+        const [a1, b1] = groups[i - 1], [a2, b2] = groups[i];
+        if(String(a1) > String(a2)) ok = false;
+        else if(String(a1) === String(a2) && !(c.thenDesc ? b1 >= b2 : b1 <= b2)) ok = false;
+      }
+    } else {
+      for(let i = 1; i < vals.length; i++){
+        const cmp = typeof vals[i] === "number" ? vals[i - 1] - vals[i] : String(vals[i - 1]).localeCompare(String(vals[i]));
+        if(c.desc2 === "desc" ? cmp < 0 : cmp > 0) ok = false;
+      }
+    }
+    return { pass: ok,
+      found: "Found " + c.col + " order starting: " + vals.slice(0, 5).map(fmtVal).join(", ") + "…",
+      expected: c.desc };
+  },
+
+  filterState(model, c){
+    const sh = sheetOf(model, c.sheet);
+    if(!sh) return { pass: false, found: "Sheet missing", expected: c.desc };
+    const tbl = model.tables.find(t => t.sheet === c.sheet);
+    const hasCriteria = (sh.autoFilter && sh.autoFilter.hasCriteria) || (tbl && tbl.hasFilterCriteria);
+    let hiddenOk = true, visibleKeep = 0, wrongVisible = [];
+    for(let r = c.rows[0]; r <= c.rows[1]; r++){
+      const v = (sh.cells[c.keepCol + r] || {}).v;
+      const keep = String(v ?? "").toLowerCase() === c.keepVal.toLowerCase();
+      const hidden = sh.hiddenRows.has(r);
+      if(keep && !hidden) visibleKeep++;
+      if(!keep && !hidden){ hiddenOk = false; wrongVisible.push(r); }
+    }
+    return { pass: hasCriteria && hiddenOk && visibleKeep > 0,
+      found: (hasCriteria ? "Found an active filter" : "Found no filter criteria") + "; rows still visible that should be hidden: " + (wrongVisible.length ? wrongVisible.slice(0, 6).join(", ") : "none"),
+      expected: c.desc };
+  },
+
+  condFmtRule(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const rules = sh ? sh.condFmt.filter(r => refInSqref(r.sqref, c.anchor)) : [];
+    if(c.absent){
+      return { pass: rules.length === 0,
+        found: rules.length ? "Found " + rules.length + " rule(s) still applied to " + c.anchor + " (" + rules.map(r => r.type).join(", ") + ")" : "Found no rules on " + c.anchor,
+        expected: "Expected no conditional formatting on this range" };
+    }
+    const ok = rules.some(r => r.type === c.type && (!c.op || r.op === c.op) && (!c.formulaEquals || (r.formulas[0] || "").replace(/\s/g, "") === c.formulaEquals));
+    return { pass: ok,
+      found: rules.length ? "Found rule(s) on the range: " + rules.map(r => r.type + (r.op ? "/" + r.op : "") + (r.formulas[0] ? " " + r.formulas[0] : "")).join("; ") : "Found no conditional formatting covering " + c.anchor,
+      expected: c.desc };
+  },
+
+  sparklineGroup(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const groups = sh ? sh.sparkGroups : [];
+    const match = groups.find(g =>
+      g.pairs.some(p => normRange(p.loc).includes(normRange(c.locIncludes)) && normRange(p.data).includes(normRange(c.dataIncludes))));
+    let ok = !!match && (!c.type || (match.type || "line") === c.type);
+    if(c.high && (!match || !match.high)) ok = false;
+    return { pass: ok,
+      found: groups.length ? "Found sparkline group(s): " + groups.map(g => (g.type || "line") + (g.high ? " +high point" : "") + " at " + (g.pairs[0] ? g.pairs[0].loc : "?")).join("; ") : "Found no sparklines on " + c.sheet,
+      expected: c.desc };
+  },
+
+  chartCheck(model, c){
+    let charts = model.charts;
+    if(c.chartsheetName) charts = charts.filter(ch => ch.isChartsheet && ch.sheet.toLowerCase() === c.chartsheetName.toLowerCase());
+    else if(c.sheet) charts = charts.filter(ch => ch.sheet === c.sheet && !ch.isChartsheet);
+    if(charts.length === 0) return { pass: false,
+      found: c.chartsheetName ? "Found no chart sheet named “" + c.chartsheetName + "” (sheets: " + model.sheets.map(s => s.name).join(", ") + ")" : "Found no chart on the " + c.sheet + " sheet",
+      expected: c.desc };
+    const evalChart = ch => {
+      let ok = true;
+      if(c.type && ch.type !== c.type) ok = false;
+      if(c.seriesEquals !== undefined && ch.series.length !== c.seriesEquals) ok = false;
+      if(c.seriesMin !== undefined && ch.series.length < c.seriesMin) ok = false;
+      if(c.titleContains && !ch.title.toLowerCase().includes(c.titleContains.toLowerCase())) ok = false;
+      if(c.axTitleContains && !ch.axTitles.some(t => t.toLowerCase().includes(c.axTitleContains.toLowerCase()))) ok = false;
+      if(c.dataLabels && !ch.dataLabels) ok = false;
+      if(c.legend && !ch.legend) ok = false;
+      if(c.dTable && !ch.dTable) ok = false;
+      if(c.valRefContains && !ch.series.some(s => normRange(s.valRef).includes(normRange(c.valRefContains)))) ok = false;
+      if(c.styleApplied && !(ch.styleVal || model.chartStyleParts > 0)) ok = false;
+      return ok;
+    };
+    const best = charts[0];
+    return { pass: charts.some(evalChart),
+      found: "Found a " + (best.type || "?") + " chart" + (best.isChartsheet ? " sheet" : " on " + best.sheet) + " with " + best.series.length + " series"
+        + (best.title ? ", title “" + best.title + "”" : ", no title")
+        + (best.axTitles.length ? ", axis titles: " + best.axTitles.join("/") : ", no axis titles")
+        + (best.dataLabels ? ", data labels on" : ", no data labels") + (best.dTable ? ", data table shown" : "")
+        + (best.styleVal || model.chartStyleParts ? ", style/colors applied" : ""),
+      expected: c.desc };
+  },
+
+  altTextContains(model, c){
+    let charts = model.charts.filter(ch => (c.sheet ? ch.sheet === c.sheet : true));
+    const withAlt = charts.filter(ch => ch.altText);
+    const ok = charts.some(ch => ch.altText.toLowerCase().includes(c.text.toLowerCase()));
+    return { pass: ok,
+      found: withAlt.length ? "Found alt text “" + withAlt[0].altText + "”" : "Found no alternative text on the chart" + (c.sheet ? " on " + c.sheet : ""),
+      expected: "Expected alt text containing “" + c.text + "”" };
+  },
+
+  headerFooterContains(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const hf = sh ? sh.headerFooter : null;
+    const text = hf ? (hf[c.part] || "") : "";
+    let ok = !!hf && text.includes(c.mustContain);
+    if(c.differentFirst !== undefined) ok = ok && hf && hf.differentFirst === c.differentFirst;
+    if(c.mustNotContainLiteral && text.includes(c.mustNotContainLiteral)) ok = false;
+    return { pass: ok,
+      found: hf ? "Found " + c.part + " “" + (text || "(empty)") + "”" + (hf.differentFirst ? " with Different First Page on" : "") : "Found no header/footer configured on " + c.sheet,
+      expected: c.desc };
+  },
+
+  pageSetup(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const p = sh ? sh.pageSetup : {};
+    let ok = true;
+    if(c.orientation && p.orientation !== c.orientation) ok = false;
+    if(c.fitToWidth !== undefined && p.fitToWidth !== c.fitToWidth) ok = false;
+    if(c.fitToHeight !== undefined && p.fitToHeight !== c.fitToHeight) ok = false;
+    if(c.copies !== undefined && (p.copies || 1) !== c.copies) ok = false;
+    return { pass: ok,
+      found: "Found pageSetup: orientation " + (p.orientation || "portrait") + ", fitToWidth " + (p.fitToWidth ?? "–") + ", fitToHeight " + (p.fitToHeight ?? "–") + ", copies " + (p.copies || 1),
+      expected: c.desc };
+  },
+
+  printAreaEquals(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const dn = model.definedNames.find(d => d.name === "_xlnm.Print_Area" && d.localSheetId === (sh ? sh.index : -1));
+    const ok = !!dn && normRange(dn.ref).includes(normRange(c.ref));
+    return { pass: ok,
+      found: dn ? "Found print area " + dn.ref : "Found no print area on " + c.sheet,
+      expected: "Expected print area " + c.sheet + "!" + c.ref };
+  },
+
+  printTitlesEquals(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const dn = model.definedNames.find(d => d.name === "_xlnm.Print_Titles" && d.localSheetId === (sh ? sh.index : -1));
+    const ok = !!dn && normRange(dn.ref).includes(normRange(c.ref));
+    return { pass: ok,
+      found: dn ? "Found print titles " + dn.ref : "Found no print titles on " + c.sheet,
+      expected: "Expected rows " + c.ref + " repeated at top (Page Layout > Print Titles)" };
+  },
+
+  hyperlinkAt(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const hl = sh ? sh.hyperlinks.find(h => h.ref === c.cell) : null;
+    let ok = !!hl;
+    if(ok && c.locationContains) ok = (hl.location || "").toLowerCase().includes(c.locationContains.toLowerCase());
+    if(ok && c.targetContains) ok = (hl.target || "").toLowerCase().includes(c.targetContains.toLowerCase());
+    return { pass: ok,
+      found: hl ? "Found a hyperlink at " + c.cell + (hl.location ? " to place “" + hl.location + "”" : " to “" + hl.target + "”") : "Found no hyperlink at " + c.cell,
+      expected: c.desc };
+  },
+
+  commentAt(model, c){
+    const sh = sheetOf(model, c.sheet);
+    const threaded = sh ? sh.threaded[c.cell] : undefined;
+    const note = sh && sh.notes[c.cell] !== undefined && threaded === undefined ? sh.notes[c.cell] : undefined;
+    let ok, found;
+    if(c.kind2 === "threaded"){
+      ok = threaded !== undefined && (!c.textContains || threaded.toLowerCase().includes(c.textContains.toLowerCase()));
+      found = threaded !== undefined ? "Found a threaded comment “" + threaded + "” at " + c.cell
+            : note !== undefined ? "Found a legacy NOTE (“" + note + "”) at " + c.cell + " — that is the other feature"
+            : "Found no comment at " + c.cell;
+    } else {
+      ok = note !== undefined && (!c.textContains || note.toLowerCase().includes(c.textContains.toLowerCase()));
+      found = note !== undefined ? "Found a note “" + note + "” at " + c.cell
+            : threaded !== undefined ? "Found a threaded COMMENT (“" + threaded + "”) at " + c.cell + " — that is the other feature"
+            : "Found no note at " + c.cell;
+    }
+    return { pass: ok, found, expected: c.desc };
+  },
+
+  corePropertyEquals(model, c){
+    const v = model.core[c.prop] || "";
+    let ok;
+    if(c.empty) ok = v === "";
+    else if(c.contains) ok = v.toLowerCase().includes(c.contains.toLowerCase());
+    else ok = v === c.equals;
+    return { pass: ok,
+      found: "Found " + c.prop + " = “" + v + "”",
+      expected: c.empty ? "Expected " + c.prop + " removed (empty)" : "Expected " + c.prop + " " + (c.contains ? "containing “" + c.contains + "”" : "= “" + c.equals + "”") };
+  }
+};
+
+function runCheck(model, task){
+  const fn = CHECKERS[task.check.kind];
+  if(!fn) return { pass: false, found: "No checker registered for kind “" + task.check.kind + "”", expected: "internal error — this must fail loudly" };
+  try{ return fn(model, task.check); }
+  catch(e){ return { pass: false, found: "Checker error: " + e.message, expected: "internal error — this must fail loudly" }; }
+}
+/* ============================================================
+   LABS — data definitions (classes 1–5). Each lab: scenario,
+   build() -> starter data spec, tasks[] with coach + declarative
+   check + solve() that applies the expected end state.
+   ============================================================ */
+
+/* registry aliases so the prompt's checker names all resolve */
+CHECKERS.cellStyleUses = CHECKERS.styleAt;
+CHECKERS.sortOrder = CHECKERS.sorted;
+CHECKERS.conditionalFormattingRule = CHECKERS.condFmtRule;
+CHECKERS.noteAt = (m, c) => CHECKERS.commentAt(m, Object.assign({}, c, { kind2: "note" }));
+
+/* Objectives that cannot be graded from a saved file (application
+   state / process / separate output / network). Quiz-verified only. */
+const LAB_EXEMPT = {
+  "1.1b": "Importing from a live web source needs a network connection the offline lab can't provide.",
+  "1.2a": "Find, Replace and Go To are search methods; the act of finding leaves no trace in the saved file.",
+  "1.2b": "Navigating to a named cell or via Go To changes nothing in the saved workbook.",
+  "1.4a": "The Quick Access Toolbar is an Excel application setting, not part of the workbook file.",
+  "1.5b": "Exporting to PDF, CSV or TXT produces a separate file — the returned .xlsx can't show it.",
+  "2.2c": "Format Painter is a method; only its resulting formatting lands in the file (graded elsewhere)."
+};
+
+/* ---- shared data helpers ---- */
+const LAB_FIRST = ["Ava","Ben","Cara","Dan","Eve","Finn","Gia","Hugo","Iris","Jack","Kira","Leo","Mia","Noah","Ola","Pia","Quinn","Rae","Sam","Tia","Uma","Vic","Wes","Xia","Yed","Zoe"];
+const LAB_LAST = ["Chen","Diaz","Ford","Gray","Hill","Ito","Kane","Lopez","Ma","Ng","Ortiz","Park","Reed","Shah","Tan"];
+const LAB_REGIONS = ["West","East","North","South"];
+function labPerson(i){ return LAB_FIRST[i % LAB_FIRST.length] + " " + LAB_LAST[(i * 3) % LAB_LAST.length]; }
+function SH(spec, name){ return spec.sheets.find(s => s.name === name); }
+function ensure(o, k){ return (o[k] = o[k] || {}); }
+
+/* dataSheet(name, headers[], rows[][], opts) -> sheet spec with bold headers */
+function dataSheet(name, headers, rows, opts){
+  const cells = {}, style = {};
+  headers.forEach((h, i) => { const r = numToCol(i + 1) + "1"; cells[r] = { v: h }; style[r] = { bold: true }; });
+  rows.forEach((row, ri) => row.forEach((val, ci) => {
+    const ref = numToCol(ci + 1) + (ri + 2);
+    if(val === null || val === undefined) return;
+    cells[ref] = (typeof val === "number") ? { n: val } : { v: String(val) };
+  }));
+  return Object.assign({ name, cells, style }, opts || {});
+}
+
+const LABS = {};
+
+/* ============================================================
+   CLASS 1 — Import, navigate, sheet formatting (Nordwind orders)
+   ============================================================ */
+LABS[1] = {
+  cls: 1,
+  scenario: { name: "Nordwind Traders — sales invoice log",
+    blurb: "You maintain the wholesale invoice log. Bring in a fresh export, add navigation links, and get the Orders sheet ready to print." },
+  companion: { name: "orders.csv",
+    text: "OrderID,Customer,Region,Amount\n1001,Ava Chen,West,320\n1002,Ben Diaz,East,540\n1003,Cara Ford,North,275\n1004,Dan Gray,South,610\n1005,Eve Hill,West,180\n" },
+  build(){
+    const rows = [];
+    for(let i = 0; i < 40; i++) rows.push(["ORD-" + (2001 + i), labPerson(i), LAB_REGIONS[i % 4], 100 + ((i * 37) % 900)]);
+    return { core: { creator: "" }, sheets: [
+      dataSheet("Orders", ["OrderID", "Customer", "Region", "Amount"], rows),
+      { name: "Imported", cells: {} },
+      { name: "Index", cells: { A1: { v: "Quick links" } }, hyperlinks: [] }
+    ] };
+  },
+  tasks: [
+    { n:1, obj:"1.1a", points:14,
+      instruction:"Import the file orders.csv onto the Imported worksheet so the data begins in cell A1.",
+      coach:{ what:"Get & Transform pulls external text/CSV data into the workbook as a refreshable query.",
+        when:"“Import the file …”, a named .csv/.txt, and a destination cell or sheet.",
+        how:"Data > From Text/CSV, pick the file, then Load ▾ > Load To… > Existing worksheet, Imported!$A$1.",
+        trap:"load-vs-load-to" },
+      check:{ kind:"valueAt", sheet:"Imported", cells:[{cell:"A1",equals:"OrderID"},{cell:"A2",num:1001},{cell:"B2",equals:"Ava Chen"}] },
+      solve(sp){ const s = SH(sp,"Imported");
+        Object.assign(s.cells, { A1:{v:"OrderID"}, B1:{v:"Customer"}, C1:{v:"Region"}, D1:{v:"Amount"},
+          A2:{n:1001}, B2:{v:"Ava Chen"}, C2:{v:"West"}, D2:{n:320},
+          A3:{n:1002}, B3:{v:"Ben Diaz"}, C3:{v:"East"}, D3:{n:540} }); } },
+
+    { n:2, obj:"1.2c", points:11,
+      instruction:"In cell A1 of the Index worksheet, insert a link that jumps to the Orders worksheet.",
+      coach:{ what:"A hyperlink turns a cell into a clickable jump — to a place in the workbook, a file, a web page or an email.",
+        when:"“insert a link that opens/jumps to …”, naming a sheet or cell inside this workbook.",
+        how:"Select A1, Ctrl+K > Place in This Document > choose Orders. Right-click > Remove Hyperlink to undo.",
+        trap:null },
+      check:{ kind:"hyperlinkAt", sheet:"Index", cell:"A1", locationContains:"Orders", desc:"a hyperlink at A1 whose target is a place in this document on the Orders sheet" },
+      solve(sp){ SH(sp,"Index").hyperlinks.push({ cell:"A1", location:"Orders!A1", display:"Go to Orders" }); } },
+
+    { n:3, obj:"1.2c", points:10,
+      instruction:"In cell A2 of the Index worksheet, insert a link that opens a new email addressed to support@nordwind.test.",
+      coach:{ what:"An email hyperlink opens a pre-addressed message in the default mail client.",
+        when:"“a link that opens a new email to …” / “addressed to …”.",
+        how:"Select A2, Ctrl+K > E-mail Address, type the address (Excel adds mailto:).",
+        trap:null },
+      check:{ kind:"hyperlinkAt", sheet:"Index", cell:"A2", targetContains:"mailto", desc:"an email hyperlink at A2 (mailto:)" },
+      solve(sp){ SH(sp,"Index").hyperlinks.push({ cell:"A2", target:"mailto:support@nordwind.test", display:"Email support" }); } },
+
+    { n:4, obj:"1.3a", points:11,
+      instruction:"Configure the Orders worksheet so that the entire sheet prints on a single page.",
+      coach:{ what:"Scale to Fit shrinks the printout so it fits a chosen number of pages.",
+        when:"“print on a single page” / “fit … on one page”.",
+        how:"Page Layout > Scale to Fit: Width = 1 page, Height = 1 page (or File > Print > Fit Sheet on One Page).",
+        trap:null },
+      check:{ kind:"pageSetup", sheet:"Orders", fitToWidth:1, fitToHeight:1, desc:"Fit Sheet on One Page (fit to 1 wide × 1 tall)" },
+      solve(sp){ const s = SH(sp,"Orders"); s.pageSetup = Object.assign(s.pageSetup||{}, { fitToWidth:1, fitToHeight:1 }); } },
+
+    { n:5, obj:"1.3a", points:11,
+      instruction:"Configure the Orders worksheet so that row 1 repeats at the top of every printed page.",
+      coach:{ what:"Print Titles repeat chosen rows/columns on every printed page — the header stays with the data.",
+        when:"“appear/repeat at the top of every printed page”, referring to a heading row.",
+        how:"Page Layout > Print Titles > Rows to repeat at top > $1:$1.",
+        trap:"print-titles-vs-headers" },
+      check:{ kind:"printTitlesEquals", sheet:"Orders", ref:"$1:$1" },
+      solve(sp){ SH(sp,"Orders").printTitles = "$1:$1"; } },
+
+    { n:6, obj:"1.3b", points:10,
+      instruction:"Set the width of columns B, C and D on the Orders worksheet to exactly 18.",
+      coach:{ what:"Column width can be set to an exact value, or AutoFit to the widest entry.",
+        when:"“set the width … to exactly N” (exact number = not AutoFit).",
+        how:"Select columns B:D, Home > Format > Column Width, type 18.",
+        trap:null },
+      check:{ kind:"colWidth", sheet:"Orders", cols:["B","C","D"], equals:18 },
+      solve(sp){ const s = SH(sp,"Orders"); s.colW = Object.assign(s.colW||{}, { B:18, C:18, D:18 }); } },
+
+    { n:7, obj:"1.3b", points:10,
+      instruction:"Set the height of row 1 on the Orders worksheet to exactly 24.",
+      coach:{ what:"Row height can be set to an exact point value.",
+        when:"“set the height of row N to exactly …”.",
+        how:"Right-click the row 1 header > Row Height > 24 (or Home > Format > Row Height).",
+        trap:null },
+      check:{ kind:"rowHeight", sheet:"Orders", row:1, equals:24 },
+      solve(sp){ const s = SH(sp,"Orders"); s.rowH = Object.assign(s.rowH||{}, { 1:24 }); } },
+
+    { n:8, obj:"1.3c", points:12,
+      instruction:"Add the page number to the right section of the footer on the Orders worksheet so it updates on every page.",
+      coach:{ what:"Footers can hold live element codes (page number, date, file name) that update automatically.",
+        when:"“page number … updates on every page” — the live code, not a typed number.",
+        how:"Insert > Header & Footer > right footer section > Page Number button (inserts &[Page]).",
+        trap:"typed-vs-code-header" },
+      check:{ kind:"headerFooterContains", sheet:"Orders", part:"oddFooter", mustContain:"&P", mustNotContainLiteral:"Page 1",
+        desc:"the live page-number code &[Page] in the right footer (not typed text)" },
+      solve(sp){ const s = SH(sp,"Orders"); s.headerFooter = { oddFooter:"&R&P" }; } },
+
+    { n:9, obj:"1.3a", points:11,
+      instruction:"Set the Orders worksheet to print in landscape orientation.",
+      coach:{ what:"Orientation switches the printed page between portrait and landscape.",
+        when:"“print in landscape orientation”.",
+        how:"Page Layout > Orientation > Landscape.",
+        trap:null },
+      check:{ kind:"pageSetup", sheet:"Orders", orientation:"landscape", desc:"landscape print orientation" },
+      solve(sp){ const s = SH(sp,"Orders"); s.pageSetup = Object.assign(s.pageSetup||{}, { orientation:"landscape" }); } }
+  ]
+};
+
+/* ============================================================
+   CLASS 2 — Views, options, print, inspect, comments (attendance)
+   ============================================================ */
+LABS[2] = {
+  cls: 2,
+  scenario: { name: "Harborview School — attendance workbook",
+    blurb: "You are preparing the attendance workbook for review: set up views, lock headings, tidy the properties, and leave the reviewers notes." },
+  build(){
+    const rows = [];
+    for(let i = 0; i < 40; i++) rows.push([labPerson(i), LAB_REGIONS[i % 4], 12 + (i % 8), 100 + i]);
+    const calcRows = [];
+    for(let i = 0; i < 8; i++) calcRows.push(["Item " + (i+1), 10 + i, 2 + i, null]);
+    const calc = dataSheet("Calc", ["Item", "Units", "Price", "Total"], calcRows);
+    for(let i = 0; i < 8; i++) calc.cells["D" + (i+2)] = { f: "B" + (i+2) + "*C" + (i+2) };
+    return { core: { creator: "Dana Lee", title: "", keywords: "" }, sheets: [
+      dataSheet("Roster", ["Student", "Group", "Sessions", "ID"], rows, { notes: [], threaded: [] }),
+      dataSheet("Summary", ["Metric", "Value"], [["Enrolled", 40], ["Average sessions", 15]]),
+      dataSheet("Ledger", ["Date", "Note", "Amount"], [["Term 1", "Opening", 0]]),
+      calc,
+      dataSheet("Report", ["Section", "Detail"], [["Overview", "Term summary"]])
+    ] };
+  },
+  tasks: [
+    { n:1, obj:"1.4b", points:10,
+      instruction:"Display the Report worksheet in Page Break Preview.",
+      coach:{ what:"Views change how you see a sheet: Normal for editing, Page Layout for print appearance, Page Break Preview to drag page breaks.",
+        when:"“display … in Page Break Preview” / “show where the pages break”.",
+        how:"View > Page Break Preview (or the status-bar button at bottom-right).",
+        trap:null },
+      check:{ kind:"sheetViewType", sheet:"Report", view:"pageBreakPreview" },
+      solve(sp){ SH(sp,"Report").view = "pageBreakPreview"; } },
+
+    { n:2, obj:"1.4c", points:11,
+      instruction:"On the Roster worksheet, ensure that rows 1 through 3 remain visible when scrolling down.",
+      coach:{ what:"Freeze Panes locks rows above and columns left of the selected cell so they stay on screen while you scroll.",
+        when:"“remain visible when scrolling”, “keep rows 1–N visible”.",
+        how:"Select A4 (the cell below the last frozen row), then View > Freeze Panes > Freeze Panes.",
+        trap:"freeze-top-vs-panes" },
+      check:{ kind:"freezePanes", sheet:"Roster", x:0, y:3 },
+      solve(sp){ SH(sp,"Roster").freeze = { x:0, y:3 }; } },
+
+    { n:3, obj:"1.4d", points:9,
+      instruction:"Split the Ledger worksheet window into panes so two parts of the sheet can be scrolled independently.",
+      coach:{ what:"Split divides one window into independently scrolling panes of the same sheet.",
+        when:"“split … into panes”, “scroll two parts independently”.",
+        how:"Select a cell, then View > Split. (New Window + Arrange All shows two sheets; Split is one sheet.)",
+        trap:null },
+      check:{ kind:"splitPane", sheet:"Ledger" },
+      solve(sp){ SH(sp,"Ledger").split = true; } },
+
+    { n:4, obj:"1.4e", points:10,
+      instruction:"Set the workbook's Title property to Q3 Attendance.",
+      coach:{ what:"Built-in properties (Title, Tags, Author, Categories) are metadata saved with the workbook.",
+        when:"“set the Title/Tags/Categories property to …”.",
+        how:"File > Info > Properties > Title, type the value.",
+        trap:null },
+      check:{ kind:"corePropertyEquals", prop:"title", equals:"Q3 Attendance" },
+      solve(sp){ sp.core.title = "Q3 Attendance"; } },
+
+    { n:5, obj:"1.4f", points:9,
+      instruction:"Display the formulas on the Calc worksheet instead of their results.",
+      coach:{ what:"Show Formulas reveals formula text in every cell instead of computed values.",
+        when:"“display/show the formulas” across a sheet.",
+        how:"Formulas > Show Formulas, or press Ctrl+` (grave accent).",
+        trap:null },
+      check:{ kind:"showFormulasOn", sheet:"Calc" },
+      solve(sp){ SH(sp,"Calc").showFormulas = true; } },
+
+    { n:6, obj:"1.5a", points:10,
+      instruction:"Set the print area of the Summary worksheet to the range A1:B3.",
+      coach:{ what:"A print area limits what prints to a saved range, every time.",
+        when:"“set the print area to …”, “only … should print”.",
+        how:"Select A1:B3, Page Layout > Print Area > Set Print Area.",
+        trap:null },
+      check:{ kind:"printAreaEquals", sheet:"Summary", ref:"A1:B3" },
+      solve(sp){ SH(sp,"Summary").printArea = "$A$1:$B$3"; } },
+
+    { n:7, obj:"1.5c", points:10,
+      instruction:"Set the Summary worksheet to print in landscape orientation.",
+      coach:{ what:"Print settings include orientation, scaling, copies and which sheets print.",
+        when:"“print in landscape” as a print setting.",
+        how:"File > Print > Orientation > Landscape (or Page Layout > Orientation).",
+        trap:null },
+      check:{ kind:"pageSetup", sheet:"Summary", orientation:"landscape", desc:"landscape orientation" },
+      solve(sp){ const s = SH(sp,"Summary"); s.pageSetup = Object.assign(s.pageSetup||{}, { orientation:"landscape" }); } },
+
+    { n:8, obj:"1.5d", points:10,
+      instruction:"Remove the personal information (the Author) from the workbook before sharing it.",
+      coach:{ what:"The Document Inspector finds and removes hidden data and personal info such as the author name.",
+        when:"“remove personal information”, “before sharing”.",
+        how:"File > Info > Check for Issues > Inspect Document > Remove All on Document Properties and Personal Information.",
+        trap:null },
+      check:{ kind:"corePropertyEquals", prop:"creator", empty:true },
+      solve(sp){ sp.core.creator = ""; } },
+
+    { n:9, obj:"1.5e", points:11,
+      instruction:"In cell C7 of the Roster worksheet, insert a comment that reads Please verify the session count. so colleagues can reply.",
+      coach:{ what:"A threaded comment starts a reply-able conversation attached to a cell.",
+        when:"“a comment … colleagues can reply to”, “resolve the comment”.",
+        how:"Select C7, Review > New Comment, type the text, post.",
+        trap:"comments-vs-notes" },
+      check:{ kind:"commentAt", sheet:"Roster", cell:"C7", kind2:"threaded", textContains:"verify",
+        desc:"a threaded comment at C7 mentioning verifying", },
+      solve(sp){ SH(sp,"Roster").threaded.push({ cell:"C7", text:"Please verify the session count." }); } },
+
+    { n:10, obj:"1.5e", points:10,
+      instruction:"In cell D5 of the Roster worksheet, insert a note (not a comment) that reads Confirm with the office.",
+      coach:{ what:"A legacy note is a plain annotation with no reply thread — the older yellow box.",
+        when:"“insert a note (not a comment)”, “add a note”.",
+        how:"Select D5, Shift+F2 (or Review > Notes > New Note), type the text.",
+        trap:"comments-vs-notes" },
+      check:{ kind:"commentAt", sheet:"Roster", cell:"D5", kind2:"note", textContains:"office",
+        desc:"a legacy note at D5 mentioning the office" },
+      solve(sp){ SH(sp,"Roster").notes.push({ cell:"D5", text:"Confirm with the office." }); } }
+  ]
+};
+
+/* ============================================================
+   CLASS 3 — Manipulating data (production planner)
+   ============================================================ */
+LABS[3] = {
+  cls: 3,
+  scenario: { name: "Bluebird Bakery — production planner",
+    blurb: "You clean up the weekly production sheet: freeze in some values, fill sequences, restructure a couple of rows, and generate sample numbers." },
+  build(){
+    const priceRows = [];
+    for(let i = 0; i < 19; i++) priceRows.push(["SKU-" + (100 + i), 20 + i, 2 + (i % 5), null, null]);
+    const prices = dataSheet("Prices", ["Item", "Cost", "Qty", "Line", "Note"], priceRows);
+    for(let i = 0; i < 19; i++) prices.cells["D" + (i+2)] = { f: "B" + (i+2) + "*C" + (i+2) };
+    const editRows = [];
+    for(let i = 0; i < 14; i++) editRows.push(["Zone-" + (i+1), 100 + i, 200 + i]);
+    editRows[3][0] = "ZONE-MARK";                 // A5 (row index 3 -> row 5)
+    const edits = dataSheet("Edits", ["Zone", "AM", "PM"], editRows);
+    const cellRows = [];
+    for(let i = 0; i < 12; i++) cellRows.push(["R" + (i + 2), 100 + i, 500 + i]);
+    cellRows[8] = ["R10", 210, 220]; cellRows[9] = ["R11", 310, 320];   // rows 10 & 11
+    const cells = dataSheet("Cells", ["Label", "Left", "Right"], cellRows);
+    return { sheets: [
+      prices,
+      dataSheet("Fill", ["Month", "n", "Step"], [["", "", ""]]),
+      edits,
+      cells,
+      dataSheet("Gen", ["Sample", "Sequence"], [["", ""]])
+    ] };
+  },
+  tasks: [
+    { n:1, obj:"2.1a", points:13,
+      instruction:"On the Prices worksheet, replace the formulas in D2:D20 with their calculated values only.",
+      coach:{ what:"Paste Special > Values keeps the numbers a formula produced but drops the formula itself.",
+        when:"“values only”, “results … no longer update”, “remove the formulas but keep the numbers”.",
+        how:"Select D2:D20, Ctrl+C, then Ctrl+Alt+V > Values > OK.",
+        trap:null },
+      check:{ kind:"valueAt", sheet:"Prices", noFormula:true, cells:[{cell:"D2",num:40},{cell:"D3",num:63}] },
+      solve(sp){ const s = SH(sp,"Prices"); for(let r=2;r<=20;r++){ const cost=s.cells["B"+r].n, qty=s.cells["C"+r].n; s.cells["D"+r]={n:cost*qty}; } } },
+
+    { n:2, obj:"2.1a", points:11,
+      instruction:"On the Prices worksheet, copy the range A1:A5 and paste it into H1:L1 so the column becomes a row.",
+      coach:{ what:"Paste Special > Transpose flips a vertical range to horizontal (or the reverse).",
+        when:"“so the rows become columns” / “column becomes a row”.",
+        how:"Select A1:A5, Ctrl+C, select H1, Ctrl+Alt+V > check Transpose > OK.",
+        trap:null },
+      check:{ kind:"valueAt", sheet:"Prices", cells:[{cell:"H1",equals:"Item"},{cell:"I1",equals:"SKU-100"},{cell:"L1",equals:"SKU-103"}] },
+      solve(sp){ const s = SH(sp,"Prices"); ["H1","I1","J1","K1","L1"].forEach((ref,i)=>{ const src=s.cells[numToCol(1)+(i+1)]; s.cells[ref]=src.n!==undefined?{n:src.n}:{v:src.v}; }); } },
+
+    { n:3, obj:"2.1b", points:11,
+      instruction:"On the Fill worksheet, enter the twelve month names in A2:A13, beginning with January in A2.",
+      coach:{ what:"Auto Fill extends a recognised series — months, weekdays, dates, numeric steps — from a starting value.",
+        when:"“the month names in order”, “beginning with January”.",
+        how:"Type January in A2, then drag the fill handle down to A13.",
+        trap:null },
+      check:{ kind:"valueAt", sheet:"Fill", cells:[{cell:"A2",equals:"January"},{cell:"A7",equals:"June"},{cell:"A13",equals:"December"}] },
+      solve(sp){ const s = SH(sp,"Fill"); ["January","February","March","April","May","June","July","August","September","October","November","December"].forEach((m,i)=>s.cells["A"+(i+2)]={v:m}); } },
+
+    { n:4, obj:"2.1b", points:10,
+      instruction:"On the Fill worksheet, fill C2:C10 with values that increase by 5, starting at 5.",
+      coach:{ what:"A two-cell seed lets Auto Fill infer a numeric step; Fill > Series does it precisely.",
+        when:"“increasing by N”, “a step of N”.",
+        how:"Type 5 in C2 and 10 in C3, select both, drag the fill handle to C10 (or Home > Fill > Series, Step 5).",
+        trap:null },
+      check:{ kind:"valueAt", sheet:"Fill", cells:[{cell:"C2",num:5},{cell:"C3",num:10},{cell:"C10",num:45}] },
+      solve(sp){ const s = SH(sp,"Fill"); for(let i=0;i<9;i++) s.cells["C"+(i+2)]={n:5*(i+1)}; } },
+
+    { n:5, obj:"2.1c", points:11,
+      instruction:"On the Edits worksheet, insert two blank rows above row 5 so that the value in A5 moves down to A7.",
+      coach:{ what:"Inserting whole rows pushes every row below down; select N rows first to insert N at once.",
+        when:"“insert two rows above row N”, “so the value moves down”.",
+        how:"Select rows 5 and 6 (drag the row headers), right-click > Insert.",
+        trap:null },
+      check:{ kind:"valueAt", sheet:"Edits", cells:[{cell:"A7",equals:"ZONE-MARK"},{cell:"A5",empty:true}] },
+      solve(sp){ const s = SH(sp,"Edits");
+        for(let r=17;r>=5;r--){ ["A","B","C"].forEach(c=>{ s.cells[c+(r+2)]=s.cells[c+r]||{}; }); }
+        ["A","B","C"].forEach(c=>{ s.cells[c+"5"]={}; s.cells[c+"6"]={}; }); } },
+
+    { n:6, obj:"2.1d", points:11,
+      instruction:"On the Cells worksheet, delete only cell B10 and shift the cells below it up, leaving column C untouched.",
+      coach:{ what:"Deleting a single cell (Shift Cells Up) moves only that column's neighbours — unlike deleting a whole row.",
+        when:"“delete only cell …, shift the remaining cells up”, “leaving the other column unchanged”.",
+        how:"Right-click B10 > Delete > Shift cells up.",
+        trap:"shift-cells" },
+      check:{ kind:"valueAt", sheet:"Cells", cells:[{cell:"B10",num:310},{cell:"C10",num:220}] },
+      solve(sp){ const s = SH(sp,"Cells"); for(let r=10;r<=13;r++){ s.cells["B"+r]=s.cells["B"+(r+1)]||{}; } } },
+
+    { n:7, obj:"2.1e", points:11,
+      instruction:"In cell A2 of the Gen worksheet, generate a random whole number between 1 and 100.",
+      coach:{ what:"RANDBETWEEN(bottom, top) returns a random integer, inclusive, recalculating on every change.",
+        when:"“generate a random whole number between N and M”.",
+        how:"Type =RANDBETWEEN(1,100) in A2.",
+        trap:null },
+      check:{ kind:"formulaAt", sheet:"Gen", cell:"A2", accept:["=RANDBETWEEN(1,100)"] },
+      solve(sp){ SH(sp,"Gen").cells["A2"]={ f:"RANDBETWEEN(1,100)" }; } },
+
+    { n:8, obj:"2.1e", points:11,
+      instruction:"In cell B2 of the Gen worksheet, generate the numbers 1 through 10 down a single column using one formula.",
+      coach:{ what:"SEQUENCE(rows,[cols],[start],[step]) spills a series of numbers from one formula.",
+        when:"“the numbers 1 through N down a column, one formula”.",
+        how:"Type =SEQUENCE(10) in B2; the result spills to B11. Keep the cells below empty.",
+        trap:"spill-blocked" },
+      check:{ kind:"formulaAt", sheet:"Gen", cell:"B2", accept:["=SEQUENCE(10)","=SEQUENCE(10,1)","=SEQUENCE(10,1,1,1)"] },
+      solve(sp){ SH(sp,"Gen").cells["B2"]={ f:"SEQUENCE(10)" }; } }
+  ]
+};
+
+/* ============================================================
+   CLASS 4 — Formatting cells and ranges (quarterly summary)
+   ============================================================ */
+LABS[4] = {
+  cls: 4,
+  scenario: { name: "Aster Consulting — quarterly summary",
+    blurb: "You format the quarterly summary for the partners: a merged title, a wrapped note, currency, a cell style, and consistent headers across three month sheets." },
+  build(){
+    const fmt = { name: "Format", cells: {
+        A1:{v:"Quarterly Summary"}, A3:{v:"Region"},
+        A5:{v:"This description is long enough that it should wrap onto more than one line inside its cell."},
+        D6:{n:1234.5}, A8:{v:"Highlight me"}, A10:{v:"Heading"},
+        C12:{v:"Q1"}, C13:{v:"Q2"}, C14:{v:"Q3"}, D12:{n:10}, D13:{n:20}, D14:{n:30}
+      }, style: { A1:{bold:true,size:14}, D12:{fill:"FFFFFF00",bold:true}, D13:{fill:"FFFFFF00",bold:true}, D14:{fill:"FFFFFF00",bold:true} } };
+    const monthSheet = m => ({ name: m, cells: { A1:{v:m+" detail"}, A2:{v:"Row"} }, style: {} });
+    return { sheets: [ fmt, monthSheet("Jan"), monthSheet("Feb"), monthSheet("Mar") ] };
+  },
+  tasks: [
+    { n:1, obj:"2.2a", points:12,
+      instruction:"On the Format worksheet, merge the range A1:E1 into a single cell with the title centered.",
+      coach:{ what:"Merge & Center fuses cells into one and centers the content — for banners and titles.",
+        when:"“merge … and center the title”, “center across the selection”.",
+        how:"Select A1:E1, Home > Merge & Center.",
+        trap:"merge-vs-wrap" },
+      check:{ kind:"mergedRange", sheet:"Format", ref:"A1:E1" },
+      solve(sp){ const s=SH(sp,"Format"); s.merges=(s.merges||[]).concat("A1:E1"); ensure(s.style,"A1").h="center"; } },
+
+    { n:2, obj:"2.2b", points:12,
+      instruction:"On the Format worksheet, rotate the text in cell A3 to exactly 45 degrees.",
+      coach:{ what:"Text orientation angles cell text — useful for narrow column headings.",
+        when:"“rotate … to N degrees”, “angle the headings”.",
+        how:"Select A3, Ctrl+1 > Alignment > set Degrees to 45 (or Home > Orientation).",
+        trap:null },
+      check:{ kind:"orientationAt", sheet:"Format", cell:"A3", degrees:45 },
+      solve(sp){ ensure(SH(sp,"Format").style,"A3").rot = 45; } },
+
+    { n:3, obj:"2.2d", points:12,
+      instruction:"On the Format worksheet, format cell A5 so the long text wraps onto multiple lines within the cell.",
+      coach:{ what:"Wrap Text keeps long text inside one cell, flowing onto extra lines instead of spilling.",
+        when:"“wrap onto multiple lines within the cell” (not merge, not widen).",
+        how:"Select A5, Home > Wrap Text.",
+        trap:"merge-vs-wrap" },
+      check:{ kind:"wrapOn", sheet:"Format", cell:"A5" },
+      solve(sp){ ensure(SH(sp,"Format").style,"A5").wrap = true; } },
+
+    { n:4, obj:"2.2e", points:12,
+      instruction:"On the Format worksheet, format cell D6 as currency with no decimal places.",
+      coach:{ what:"Number formats change how a value displays without changing the value itself.",
+        when:"“as currency with no decimals”, “as a percentage”, “with a thousands separator”.",
+        how:"Select D6, apply Currency, then Decrease Decimal to zero (or Ctrl+1 > Number).",
+        trap:null },
+      check:{ kind:"numberFormatAt", sheet:"Format", cell:"D6", mustMatch:["[$$]"], mustNot:["\\.0"], desc:"a currency format with 0 decimal places" },
+      solve(sp){ ensure(SH(sp,"Format").style,"D6").fmt = "$#,##0"; } },
+
+    { n:5, obj:"2.2f", points:12,
+      instruction:"On the Format worksheet, apply a light-blue fill colour to cell A8 using the Format Cells dialog.",
+      coach:{ what:"The Format Cells dialog (Ctrl+1) is the one-stop box for number, alignment, font, border and fill.",
+        when:"“using the Format Cells dialog”, precise borders/fills/angles.",
+        how:"Select A8, Ctrl+1 > Fill tab > choose a light-blue colour > OK.",
+        trap:null },
+      check:{ kind:"styleAt", sheet:"Format", cell:"A8", expect:{ fillRgb:"ADD8E6" }, desc:"a light-blue fill on A8" },
+      solve(sp){ ensure(SH(sp,"Format").style,"A8").fill = "FFADD8E6"; } },
+
+    { n:6, obj:"2.2g", points:12,
+      instruction:"On the Format worksheet, apply the Heading 1 cell style to cell A10.",
+      coach:{ what:"Cell Styles apply a named, reusable bundle of formatting in one click.",
+        when:"“apply the … cell style”, naming a gallery style like Heading 1 or Good.",
+        how:"Select A10, Home > Cell Styles > Heading 1.",
+        trap:null },
+      check:{ kind:"styleAt", sheet:"Format", cell:"A10", expect:{ styleName:"Heading 1" }, desc:"the Heading 1 cell style on A10" },
+      solve(sp){ ensure(SH(sp,"Format").style,"A10").styleName = "Heading 1"; } },
+
+    { n:7, obj:"2.2h", points:12,
+      instruction:"On the Format worksheet, clear the formatting from D12:D14 but keep the values.",
+      coach:{ what:"Clear Formats strips formatting but leaves values; Clear Contents does the opposite.",
+        when:"“clear/remove the formatting but keep the values”.",
+        how:"Select D12:D14, Home > Clear > Clear Formats.",
+        trap:"clear-formats-vs-contents" },
+      check:{ kind:"styleAt", sheet:"Format", cells:[{cell:"D12"},{cell:"D13"},{cell:"D14"}], expect:{ isDefault:true, hasValue:true }, desc:"D12:D14 with formatting cleared but values kept" },
+      solve(sp){ const s=SH(sp,"Format"); ["D12","D13","D14"].forEach(r=>{ delete s.style[r]; }); } },
+
+    { n:8, obj:"2.2i", points:16,
+      instruction:"Apply bold to cell A1 on the Jan, Feb and Mar worksheets at the same time.",
+      coach:{ what:"Grouping sheet tabs applies one edit to every grouped sheet at once.",
+        when:"“on sheets X, Y and Z at the same time” / “simultaneously”.",
+        how:"Ctrl+click the Jan, Feb, Mar tabs, format A1 bold, then right-click > Ungroup Sheets.",
+        trap:null },
+      check:{ kind:"styleAt", cells:[{sheet:"Jan",cell:"A1"},{sheet:"Feb",cell:"A1"},{sheet:"Mar",cell:"A1"}], expect:{ bold:true }, desc:"cell A1 bold on Jan, Feb and Mar" },
+      solve(sp){ ["Jan","Feb","Mar"].forEach(n=>{ ensure(SH(sp,n).style,"A1").bold = true; }); } }
+  ]
+};
+
+/* ============================================================
+   CLASS 5 — Named ranges & visual summaries (membership metrics)
+   ============================================================ */
+LABS[5] = {
+  cls: 5,
+  scenario: { name: "Peak Fitness — membership metrics",
+    blurb: "You summarise member activity: name a range, drive formulas from it, add sparklines, and flag values with conditional formatting." },
+  build(){
+    const rows = [];
+    for(let i = 0; i < 40; i++)
+      rows.push([labPerson(i), 200 + ((i*13)%600), 5+(i%9), 4+(i%7), 6+(i%5), 3+(i%8), 7+(i%6), null, 300 + ((i*29)%700)]);
+    const m = dataSheet("Metrics", ["Member","Attendance","M1","M2","M3","M4","M5","Spark","Revenue"], rows);
+    m.condFmt = [{ type:"dataBar", ref:"G2:G41" }];   // pre-existing CF to remove in task 8
+    return { sheets: [ m ] };
+  },
+  tasks: [
+    { n:1, obj:"2.3a", points:12,
+      instruction:"On the Metrics worksheet, name the range B2:B41 Attendance.",
+      coach:{ what:"A named range gives a range a memorable, absolute label you can reuse in formulas.",
+        when:"“name the range …”, a name later used in a formula.",
+        how:"Select B2:B41, click the Name Box, type Attendance, press Enter. No spaces; can't start with a digit.",
+        trap:null },
+      check:{ kind:"namedRangeExists", name:"Attendance", refIncludes:"B2:B41" },
+      solve(sp){ (sp.definedNames=sp.definedNames||[]).push({ name:"Attendance", ref:"Metrics!$B$2:$B$41" }); } },
+
+    { n:2, obj:"2.3b", points:11,
+      instruction:"In cell K1 of the Metrics worksheet, calculate the total of the range named Attendance.",
+      coach:{ what:"A defined name drops into a formula exactly where a range would go.",
+        when:"“the total/average of the range named …”.",
+        how:"Type =SUM(Attendance) in K1.",
+        trap:null },
+      check:{ kind:"formulaAt", sheet:"Metrics", cell:"K1", accept:["=SUM(Attendance)"] },
+      solve(sp){ SH(sp,"Metrics").cells["K1"]={ f:"SUM(Attendance)" }; } },
+
+    { n:3, obj:"2.3b", points:11,
+      instruction:"In cell K2 of the Metrics worksheet, calculate the highest value in the range named Attendance.",
+      coach:{ what:"MAX over a named range returns the largest value.",
+        when:"“the highest/largest value in the range named …”.",
+        how:"Type =MAX(Attendance) in K2.",
+        trap:null },
+      check:{ kind:"formulaAt", sheet:"Metrics", cell:"K2", accept:["=MAX(Attendance)"] },
+      solve(sp){ SH(sp,"Metrics").cells["K2"]={ f:"MAX(Attendance)" }; } },
+
+    { n:4, obj:"2.4a", points:13,
+      instruction:"On the Metrics worksheet, insert line sparklines in H2:H11 for the monthly data in C2:G11, and show the high point.",
+      coach:{ what:"Sparklines are tiny in-cell charts; the high point marker flags each row's peak.",
+        when:"“insert line/column sparklines”, “show the high point”.",
+        how:"Select H2:H11, Insert > Sparklines > Line, data C2:G11, then check High Point.",
+        trap:null },
+      check:{ kind:"sparklineGroup", sheet:"Metrics", type:"line", high:true, locIncludes:"H2", dataIncludes:"C2", desc:"line sparklines in H2:H11 from C2:G11 with the high point shown" },
+      solve(sp){ const pairs=[]; for(let r=2;r<=11;r++) pairs.push({ loc:"H"+r, data:"Metrics!C"+r+":G"+r }); SH(sp,"Metrics").sparklines={ type:"line", high:true, pairs }; } },
+
+    { n:5, obj:"2.4b", points:11,
+      instruction:"On the Metrics worksheet, apply formatting that highlights cells in I2:I41 whose value is greater than 500.",
+      coach:{ what:"Highlight Cells Rules format cells that meet a comparison (greater than, between, text contains…).",
+        when:"“highlight cells greater than N”, “cells that contain …”.",
+        how:"Select I2:I41, Home > Conditional Formatting > Highlight Cells Rules > Greater Than > 500.",
+        trap:null },
+      check:{ kind:"condFmtRule", sheet:"Metrics", anchor:"I2", type:"cellIs", op:"greaterThan", desc:"a Greater Than 500 rule on I2:I41" },
+      solve(sp){ const s=SH(sp,"Metrics"); s.condFmt=(s.condFmt||[]).concat({ type:"cellIs", op:"greaterThan", formula:"500", ref:"I2:I41" }); } },
+
+    { n:6, obj:"2.4b", points:11,
+      instruction:"On the Metrics worksheet, apply data bars to the range B2:B41.",
+      coach:{ what:"Data Bars draw an in-cell bar proportional to each value for quick comparison.",
+        when:"“apply data bars”, “show a bar in each cell”.",
+        how:"Select B2:B41, Home > Conditional Formatting > Data Bars.",
+        trap:null },
+      check:{ kind:"condFmtRule", sheet:"Metrics", anchor:"B2", type:"dataBar", desc:"data bars on B2:B41" },
+      solve(sp){ const s=SH(sp,"Metrics"); s.condFmt=(s.condFmt||[]).concat({ type:"dataBar", ref:"B2:B41" }); } },
+
+    { n:7, obj:"2.4b", points:11,
+      instruction:"On the Metrics worksheet, apply formatting that highlights the duplicate values in A2:A41.",
+      coach:{ what:"The Duplicate Values rule flags every value that appears more than once.",
+        when:"“highlight duplicate values”, “flag repeats”.",
+        how:"Select A2:A41, Home > Conditional Formatting > Highlight Cells Rules > Duplicate Values.",
+        trap:null },
+      check:{ kind:"condFmtRule", sheet:"Metrics", anchor:"A2", type:"duplicateValues", desc:"a Duplicate Values rule on A2:A41" },
+      solve(sp){ const s=SH(sp,"Metrics"); s.condFmt=(s.condFmt||[]).concat({ type:"duplicateValues", ref:"A2:A41" }); } },
+
+    { n:8, obj:"2.4c", points:10,
+      instruction:"On the Metrics worksheet, remove the conditional formatting from the range G2:G41.",
+      coach:{ what:"Clear Rules removes conditional formatting from a selection or the whole sheet.",
+        when:"“remove conditional formatting from …”.",
+        how:"Select G2:G41, Home > Conditional Formatting > Clear Rules > Clear Rules from Selected Cells.",
+        trap:null },
+      check:{ kind:"condFmtRule", sheet:"Metrics", anchor:"G2", absent:true },
+      solve(sp){ const s=SH(sp,"Metrics"); s.condFmt=(s.condFmt||[]).filter(cf=>normRange(cf.ref).indexOf("G2:G41")<0); } }
+  ]
+};
+/* ============================================================
+   LABS — data definitions (classes 6–10)
+   ============================================================ */
+
+/* helper: rewrite a block of rows in place, sorted by column letters */
+function labResort(sheet, startRow, endRow, colLetters, sortSpecs){
+  const rows = [];
+  for(let r = startRow; r <= endRow; r++){
+    const row = {};
+    colLetters.forEach(c => { row[c] = sheet.cells[c + r]; });
+    rows.push(row);
+  }
+  rows.sort((a, b) => {
+    for(const sp of sortSpecs){
+      const av = (a[sp.col] || {}).n !== undefined ? a[sp.col].n : ((a[sp.col] || {}).v || "");
+      const bv = (b[sp.col] || {}).n !== undefined ? b[sp.col].n : ((b[sp.col] || {}).v || "");
+      let cmp = (typeof av === "number" && typeof bv === "number") ? av - bv : String(av).localeCompare(String(bv));
+      if(sp.dir === "desc") cmp = -cmp;
+      if(cmp !== 0) return cmp;
+    }
+    return 0;
+  });
+  rows.forEach((row, i) => { const r = startRow + i; colLetters.forEach(c => { sheet.cells[c + r] = row[c] || {}; }); });
+}
+
+/* ============================================================
+   CLASS 6 — Tables (product catalog)
+   ============================================================ */
+LABS[6] = {
+  cls: 6,
+  scenario: { name: "Cedar & Sage — product catalog",
+    blurb: "You turn ranges into tables, tidy their options, and sort and filter the order data the way the buyers need it." },
+  build(){
+    const roster = [];
+    for(let i = 0; i < 40; i++) roster.push(["SKU-" + (100 + i), ["Home","Kitchen","Garden","Office"][i % 4], 10 + (i % 40), 5 + (i % 9)]);
+    const salesRows = [];
+    for(let i = 0; i < 24; i++) salesRows.push([labPerson(i), LAB_REGIONS[i % 4], 100 + ((i * 41) % 700)]);
+    const sales = dataSheet("Sales", ["Rep", "Region", "Amount"], salesRows);
+    sales.tables = [{ name:"SalesTbl", ref:"A1:C25", styleName:"TableStyleLight1", bandedRows:true,
+      cols:["Rep","Region","Amount"] }];
+    const txRows = [];
+    for(let i = 0; i < 30; i++) txRows.push(["TX-" + (1 + i), LAB_REGIONS[i % 4], 100 + ((i * 53) % 600)]);
+    const perfRows = [];
+    for(let i = 0; i < 24; i++) perfRows.push([["Alpha","Beta","Gamma"][i % 3], labPerson(i), 100 + ((i * 47) % 500)]);
+    return { sheets: [
+      dataSheet("Catalog", ["SKU", "Category", "Stock", "Rating"], roster),
+      sales,
+      dataSheet("Transactions", ["Ref", "Region", "Amount"], txRows),
+      dataSheet("Perf", ["Team", "Member", "Score"], perfRows)
+    ] };
+  },
+  tasks: [
+    { n:1, obj:"3.1a", points:11,
+      instruction:"On the Catalog worksheet, convert the range A1:E41 to a table, treating row 1 as headers.",
+      coach:{ what:"An Excel table adds structure: filters, banding, structured references and auto-expansion.",
+        when:"“convert … to a table”, “format … as a table”.",
+        how:"Click inside the data, press Ctrl+T, confirm the range and that “My table has headers” is checked.",
+        trap:null },
+      check:{ kind:"tableConfig", sheet:"Catalog", refStartsWith:"A1", minRows:41, hasColumn:"SKU", desc:"a table over A1:E41 with headers (SKU column present)" },
+      solve(sp){ const s=SH(sp,"Catalog"); s.tables=[{ name:"CatalogTbl", ref:"A1:E41", styleName:"TableStyleMedium2", bandedRows:true, cols:["SKU","Category","Stock","Rating","Reorder"] }]; s.cells["E1"]={v:"Reorder"}; } },
+
+    { n:2, obj:"3.1b", points:11,
+      instruction:"On the Catalog worksheet, apply the table style Green, Table Style Medium 9 to the table.",
+      coach:{ what:"Table styles restyle the whole table from a gallery in one click.",
+        when:"“apply the table style …”, naming a gallery style.",
+        how:"Click in the table, Table Design > Table Styles, choose the named style.",
+        trap:null },
+      check:{ kind:"tableConfig", sheet:"Catalog", styleName:"TableStyleMedium9", desc:"table style Medium 9 applied" },
+      solve(sp){ SH(sp,"Catalog").tables[0].styleName = "TableStyleMedium9"; } },
+
+    { n:3, obj:"3.2a", points:11,
+      instruction:"On the Catalog worksheet, add a column named Reorder to the right of the table.",
+      coach:{ what:"Typing a header in the next column auto-extends the table to include it.",
+        when:"“add a column named …”, “add a … column to the table”.",
+        how:"Type the new header in the cell just right of the last column; the table grows automatically.",
+        trap:null },
+      check:{ kind:"tableConfig", sheet:"Catalog", hasColumn:"Reorder", desc:"a Reorder column added to the table" },
+      solve(sp){ /* satisfied by task 1 solve (Reorder column present) */ } },
+
+    { n:4, obj:"3.2b", points:11,
+      instruction:"On the Catalog worksheet, format the table so the columns are shaded in alternating bands.",
+      coach:{ what:"Table Style Options toggle Header Row, Total Row, Banded Rows/Columns and emphasis.",
+        when:"“banded columns”, “alternating column shading”.",
+        how:"Click in the table, Table Design > Table Style Options > check Banded Columns.",
+        trap:null },
+      check:{ kind:"tableConfig", sheet:"Catalog", bandedCols:true, desc:"Banded Columns turned on" },
+      solve(sp){ SH(sp,"Catalog").tables[0].bandedCols = true; } },
+
+    { n:5, obj:"3.2c", points:12,
+      instruction:"On the Catalog worksheet, add a total row to the table that shows the sum of the Stock column.",
+      coach:{ what:"The Total Row inserts SUBTOTAL functions that respect filtering.",
+        when:"“add a total row”, “show the total/average/count of a column”.",
+        how:"Table Design > check Total Row, then open the Stock column's dropdown and choose Sum.",
+        trap:"totalrow-subtotal" },
+      check:{ kind:"tableConfig", sheet:"Catalog", totalsRowOn:true, totalsFunc:{ col:"Stock", fn:"sum" }, desc:"a total row summing the Stock column" },
+      solve(sp){ const t=SH(sp,"Catalog").tables[0]; t.dataRef="A1:E41"; t.ref="A1:E42"; t.totalsRow={ funcs:{ Stock:"sum" }, label:"SKU" }; } },
+
+    { n:6, obj:"3.1c", points:11,
+      instruction:"On the Sales worksheet, convert the SalesTbl table back to a normal range.",
+      coach:{ what:"Convert to Range removes table behaviour but leaves the striped formatting behind.",
+        when:"“convert the table to a range”, “remove the table but keep the data”.",
+        how:"Click in the table, Table Design > Convert to Range, confirm Yes.",
+        trap:null },
+      check:{ kind:"noTableOn", sheet:"Sales" },
+      solve(sp){ SH(sp,"Sales").tables = []; } },
+
+    { n:7, obj:"3.3a", points:11,
+      instruction:"On the Transactions worksheet, display only the rows where Region is West.",
+      coach:{ what:"Filters hide rows that don't match a value or criterion, without deleting them.",
+        when:"“display only …”, “show only rows where …”.",
+        how:"Turn on filters (Data > Filter), open the Region dropdown, tick only West.",
+        trap:null },
+      check:{ kind:"filterState", sheet:"Transactions", rows:[2,31], keepCol:"B", keepVal:"West", desc:"an active filter showing only West rows" },
+      solve(sp){ const s=SH(sp,"Transactions"); s.filterOn={ ref:"A1:C31", colId:1, val:"West" };
+        for(let r=2;r<=31;r++){ const v=(s.cells["B"+r]||{}).v; if(v!=="West"){ s.hiddenRows=s.hiddenRows||[]; s.hiddenRows.push(r); } } } },
+
+    { n:8, obj:"3.3b", points:11,
+      instruction:"On the Perf worksheet, sort the data by Team A to Z, and then by Score from largest to smallest.",
+      coach:{ what:"A multi-level sort orders by a primary column, then breaks ties with the next.",
+        when:"“sort by X …, then by Y …”.",
+        how:"Data > Sort, Sort by Team A→Z, Add Level, Then by Score Largest→Smallest.",
+        trap:null },
+      check:{ kind:"sorted", sheet:"Perf", col:"A", thenCol:"C", thenDesc:true, rows:[2,25], desc:"sorted by Team A→Z then Score high→low" },
+      solve(sp){ labResort(SH(sp,"Perf"), 2, 25, ["A","B","C"], [{col:"A",dir:"asc"},{col:"C",dir:"desc"}]); } }
+  ]
+};
+
+/* ============================================================
+   CLASS 7 — Reference types & structured references (invoices)
+   ============================================================ */
+LABS[7] = {
+  cls: 7,
+  scenario: { name: "Nordwind Traders — commission run",
+    blurb: "You build the commission and share formulas so they fill down cleanly, and drive totals from an invoices table." },
+  build(){
+    const rows = [];
+    let total = 0;
+    for(let i = 0; i < 20; i++){ const amt = 100 + ((i * 53) % 800); total += amt; rows.push([labPerson(i), amt, null, null]); }
+    const sheet = dataSheet("Commission", ["Rep", "Sale", "Commission", "Share"], rows);
+    sheet.cells["G1"] = { v: "Rate" }; sheet.cells["G2"] = { n: 0.08 };
+    sheet.cells["B22"] = { f: "SUM(B2:B21)" };
+    const invRows = [];
+    for(let i = 0; i < 20; i++) invRows.push(["INV-" + (500 + i), 10 + (i % 20), 4 + (i % 6), null]);
+    const inv = dataSheet("Invoices", ["Ref", "Price", "Quantity", "Total"], invRows);
+    inv.tables = [{ name:"Invoices", ref:"A1:D21", styleName:"TableStyleMedium2", bandedRows:true, cols:["Ref","Price","Quantity","Total"] }];
+    return { sheets: [ sheet, inv ] };
+  },
+  tasks: [
+    { n:1, obj:"4.1a", points:14,
+      instruction:"In cell C2 of the Commission worksheet, multiply the sale in B2 by the rate in G2, written so it can be filled down through C21 and always uses the rate in G2.",
+      coach:{ what:"Absolute references ($G$2) stay fixed when a formula is filled; relative ones move.",
+        when:"“filled down … always uses the rate/cell”, a single constant cell.",
+        how:"Type =B2*$G$2 (press F4 on G2 to add the $ signs), then fill down.",
+        trap:"missing-absolute" },
+      check:{ kind:"formulaAt", sheet:"Commission", pairs:[
+        { cell:"C2", accept:["=B2*$G$2","=$G$2*B2"] },
+        { cell:"C3", accept:["=B3*$G$2","=$G$2*B3"] } ] },
+      solve(sp){ const s=SH(sp,"Commission"); for(let r=2;r<=21;r++) s.cells["C"+r]={ f:"B"+r+"*$G$2" }; } },
+
+    { n:2, obj:"4.1a", points:13,
+      instruction:"In cell D2 of the Commission worksheet, calculate B2 as a share of the grand total in B22, written so it can be filled down through D21 and always divides by B22.",
+      coach:{ what:"Locking the denominator ($B$22) keeps every filled row dividing by the same total.",
+        when:"“share of the total”, “as a percentage of the total in cell …”.",
+        how:"Type =B2/$B$22, then fill down; the total reference must not move.",
+        trap:"missing-absolute" },
+      check:{ kind:"formulaAt", sheet:"Commission", pairs:[
+        { cell:"D2", accept:["=B2/$B$22"] },
+        { cell:"D3", accept:["=B3/$B$22"] } ] },
+      solve(sp){ const s=SH(sp,"Commission"); for(let r=2;r<=21;r++) s.cells["D"+r]={ f:"B"+r+"/$B$22" }; } },
+
+    { n:3, obj:"4.1b", points:13,
+      instruction:"In the Total column of the Invoices table, calculate each row's Price multiplied by its Quantity.",
+      coach:{ what:"Structured references ([@Price]) point to the current row's column inside a table.",
+        when:"“in the Total column of the … table”, per-row math inside a table.",
+        how:"In the first Total cell, type =[@Price]*[@Quantity]; the calculated column fills itself.",
+        trap:"structured-ref-context" },
+      check:{ kind:"formulaAt", sheet:"Invoices", cell:"D2", accept:["=[@Price]*[@Quantity]","=[@Quantity]*[@Price]"] },
+      solve(sp){ const s=SH(sp,"Invoices"); for(let r=2;r<=21;r++) s.cells["D"+r]={ f:"[@Price]*[@Quantity]" }; } },
+
+    { n:4, obj:"4.1b", points:13,
+      instruction:"In cell G1 of the Invoices worksheet, outside the table, calculate the total of the table's Total column.",
+      coach:{ what:"From outside a table, TableName[Column] references a whole column and grows with it.",
+        when:"“outside the table, total/average the … column”.",
+        how:"Type =SUM(Invoices[Total]).",
+        trap:"structured-ref-context" },
+      check:{ kind:"formulaAt", sheet:"Invoices", cell:"G1", accept:["=SUM(Invoices[Total])"] },
+      solve(sp){ SH(sp,"Invoices").cells["G1"]={ f:"SUM(Invoices[Total])" }; } },
+
+    { n:5, obj:"4.1b", points:12,
+      instruction:"In cell G2 of the Invoices worksheet, count how many rows the table's Ref column contains.",
+      coach:{ what:"COUNTA over a table column counts its non-blank entries and tracks table size.",
+        when:"“count how many rows/entries the … column has”.",
+        how:"Type =COUNTA(Invoices[Ref]).",
+        trap:null },
+      check:{ kind:"formulaAt", sheet:"Invoices", cell:"G2", accept:["=COUNTA(Invoices[Ref])"] },
+      solve(sp){ SH(sp,"Invoices").cells["G2"]={ f:"COUNTA(Invoices[Ref])" }; } },
+
+    { n:6, obj:"4.1b", points:12,
+      instruction:"In cell G3 of the Invoices worksheet, calculate the largest value in the table's Total column.",
+      coach:{ what:"MAX over a structured column reference returns that column's biggest value.",
+        when:"“largest/highest value in the … column”.",
+        how:"Type =MAX(Invoices[Total]).",
+        trap:null },
+      check:{ kind:"formulaAt", sheet:"Invoices", cell:"G3", accept:["=MAX(Invoices[Total])"] },
+      solve(sp){ SH(sp,"Invoices").cells["G3"]={ f:"MAX(Invoices[Total])" }; } },
+
+    { n:7, obj:"4.1a", points:13,
+      instruction:"In cell E2 of the Commission worksheet, add the sale in B2 to the rate cell G2 kept fixed, written so filling down to E21 keeps referencing G2 while B moves.",
+      coach:{ what:"Mixed and absolute references let one part of a formula move while another stays put.",
+        when:"“keeps referencing cell … while the other moves”.",
+        how:"Type =B2+$G$2; F4 cycles A1→$A$1→A$1→$A1 to place the locks.",
+        trap:"missing-absolute" },
+      check:{ kind:"formulaAt", sheet:"Commission", pairs:[
+        { cell:"E2", accept:["=B2+$G$2","=$G$2+B2"] },
+        { cell:"E5", accept:["=B5+$G$2","=$G$2+B5"] } ] },
+      solve(sp){ const s=SH(sp,"Commission"); for(let r=2;r<=21;r++) s.cells["E"+r]={ f:"B"+r+"+$G$2" }; } }
+  ]
+};
+
+/* ============================================================
+   CLASS 8 — Calculation & dynamic arrays (attendance)
+   ============================================================ */
+LABS[8] = {
+  cls: 8,
+  scenario: { name: "Harborview School — results workbook",
+    blurb: "You add the totals, counts, decisions and dynamic lists the results report needs." },
+  build(){
+    const rows = [];
+    for(let i = 0; i < 40; i++) rows.push([labPerson(i), 40 + ((i * 7) % 60), i % 5 === 0 ? "" : (50 + (i % 45)), LAB_REGIONS[i % 4]]);
+    return { sheets: [ dataSheet("Results", ["Student", "Attendance", "Score", "Region"], rows) ] };
+  },
+  tasks: [
+    { n:1, obj:"4.2a", points:11,
+      instruction:"In cell B43 of the Results worksheet, calculate the total attendance for all students in B2:B41.",
+      coach:{ what:"SUM adds a range of numbers.", when:"“the total …”, “sum of …”.",
+        how:"Type =SUM(B2:B41), or select B43 and press Alt+= to AutoSum.", trap:null },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"B43", accept:["=SUM(B2:B41)"] },
+      solve(sp){ SH(sp,"Results").cells["B43"]={ f:"SUM(B2:B41)" }; } },
+
+    { n:2, obj:"4.2a", points:11,
+      instruction:"In cell B44 of the Results worksheet, calculate the average attendance across B2:B41.",
+      coach:{ what:"AVERAGE returns the mean, ignoring blank cells.", when:"“the average/mean …”.",
+        how:"Type =AVERAGE(B2:B41).", trap:null },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"B44", accept:["=AVERAGE(B2:B41)"] },
+      solve(sp){ SH(sp,"Results").cells["B44"]={ f:"AVERAGE(B2:B41)" }; } },
+
+    { n:3, obj:"4.2a", points:11,
+      instruction:"In cell B45 of the Results worksheet, display the highest attendance value in B2:B41.",
+      coach:{ what:"MAX returns the largest value; MIN the smallest.", when:"“highest/largest …”.",
+        how:"Type =MAX(B2:B41).", trap:null },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"B45", accept:["=MAX(B2:B41)"] },
+      solve(sp){ SH(sp,"Results").cells["B45"]={ f:"MAX(B2:B41)" }; } },
+
+    { n:4, obj:"4.2b", points:12,
+      instruction:"In cell F1 of the Results worksheet, count how many students are listed in A2:A41.",
+      coach:{ what:"COUNTA counts non-blank cells of any type; COUNT counts only numbers.",
+        when:"“count how many students/names …” (text entries).",
+        how:"Type =COUNTA(A2:A41).", trap:"count-vs-counta" },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"F1", accept:["=COUNTA(A2:A41)"] },
+      solve(sp){ SH(sp,"Results").cells["F1"]={ f:"COUNTA(A2:A41)" }; } },
+
+    { n:5, obj:"4.2b", points:12,
+      instruction:"In cell F2 of the Results worksheet, count how many cells in C2:C41 have no score recorded.",
+      coach:{ what:"COUNTBLANK counts empty cells in a range.", when:"“how many are missing/blank/empty”.",
+        how:"Type =COUNTBLANK(C2:C41).", trap:"count-vs-counta" },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"F2", accept:["=COUNTBLANK(C2:C41)"] },
+      solve(sp){ SH(sp,"Results").cells["F2"]={ f:"COUNTBLANK(C2:C41)" }; } },
+
+    { n:6, obj:"4.2c", points:12,
+      instruction:"In cell E2 of the Results worksheet, display Pass if the attendance in B2 is at least 70, otherwise display Fail.",
+      coach:{ what:"IF returns one of two outcomes based on a logical test.",
+        when:"“display X if …, otherwise Y”; “at least” means >=.",
+        how:'Type =IF(B2>=70,"Pass","Fail"); quote text outcomes.', trap:null },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"E2", accept:['=IF(B2>=70,"PASS","FAIL")'] },
+      solve(sp){ SH(sp,"Results").cells["E2"]={ f:'IF(B2>=70,"Pass","Fail")' }; } },
+
+    { n:7, obj:"4.2d", points:11,
+      instruction:"In cell H2 of the Results worksheet, list the attendance values from B2:B41 sorted from largest to smallest.",
+      coach:{ what:"SORT spills a sorted copy of a range; -1 sorts descending.",
+        when:"“list … sorted largest to smallest”, one formula.",
+        how:"Type =SORT(B2:B41,1,-1); keep the cells below empty so it can spill.", trap:"spill-blocked" },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"H2", accept:["=SORT(B2:B41,1,-1)","=SORT(B2:B41,,-1)"] },
+      solve(sp){ SH(sp,"Results").cells["H2"]={ f:"SORT(B2:B41,1,-1)" }; } },
+
+    { n:8, obj:"4.2e", points:12,
+      instruction:"In cell J2 of the Results worksheet, list each distinct region from D2:D41, in alphabetical order.",
+      coach:{ what:"UNIQUE removes duplicates; wrapping it in SORT alphabetises the result.",
+        when:"“each distinct/unique … in alphabetical order”.",
+        how:"Type =SORT(UNIQUE(D2:D41)); it spills down.", trap:"spill-blocked" },
+      check:{ kind:"formulaAt", sheet:"Results", cell:"J2", accept:["=SORT(UNIQUE(D2:D41))","=SORT(UNIQUE(D2:D41),1,1)"] },
+      solve(sp){ SH(sp,"Results").cells["J2"]={ f:"SORT(UNIQUE(D2:D41))" }; } }
+  ]
+};
+
+/* ============================================================
+   CLASS 9 — Text functions (member directory)
+   ============================================================ */
+LABS[9] = {
+  cls: 9,
+  scenario: { name: "Peak Fitness — member directory",
+    blurb: "You derive codes, initials and display names from the raw member fields with text functions." },
+  build(){
+    const rows = [];
+    for(let i = 0; i < 30; i++) rows.push([LAB_FIRST[i % LAB_FIRST.length].toLowerCase(), LAB_LAST[(i * 3) % LAB_LAST.length].toUpperCase(), "MBR-" + (1000 + i), "0207" + (400000 + i)]);
+    return { sheets: [ dataSheet("Members", ["First", "Last", "Code", "Phone"], rows) ] };
+  },
+  tasks: [
+    { n:1, obj:"4.3a", points:12,
+      instruction:"In cell E2 of the Members worksheet, display the first 3 characters of the member code in C2.",
+      coach:{ what:"LEFT returns the first n characters of text.", when:"“the first N characters …”.",
+        how:"Type =LEFT(C2,3).", trap:null },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"E2", accept:["=LEFT(C2,3)"] },
+      solve(sp){ SH(sp,"Members").cells["E2"]={ f:"LEFT(C2,3)" }; } },
+
+    { n:2, obj:"4.3a", points:12,
+      instruction:"In cell F2 of the Members worksheet, display the last 4 digits of the phone number in D2.",
+      coach:{ what:"RIGHT returns the last n characters.", when:"“the last N characters/digits …”.",
+        how:"Type =RIGHT(D2,4).", trap:null },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"F2", accept:["=RIGHT(D2,4)"] },
+      solve(sp){ SH(sp,"Members").cells["F2"]={ f:"RIGHT(D2,4)" }; } },
+
+    { n:3, obj:"4.3a", points:12,
+      instruction:"In cell G2 of the Members worksheet, display 3 characters from the code in C2 beginning at the 5th character.",
+      coach:{ what:"MID(text, start, length) extracts characters from the middle.",
+        when:"“N characters beginning at the Mth …”.",
+        how:"Type =MID(C2,5,3); start position first, then length.", trap:null },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"G2", accept:["=MID(C2,5,3)"] },
+      solve(sp){ SH(sp,"Members").cells["G2"]={ f:"MID(C2,5,3)" }; } },
+
+    { n:4, obj:"4.3b", points:12,
+      instruction:"In cell H2 of the Members worksheet, display the last name in B2 in all capital letters.",
+      coach:{ what:"UPPER converts text to capitals; LOWER to lowercase.", when:"“in capital letters/uppercase”.",
+        how:"Type =UPPER(B2).", trap:null },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"H2", accept:["=UPPER(B2)"] },
+      solve(sp){ SH(sp,"Members").cells["H2"]={ f:"UPPER(B2)" }; } },
+
+    { n:5, obj:"4.3b", points:12,
+      instruction:"In cell I2 of the Members worksheet, calculate the number of characters in the member code in C2.",
+      coach:{ what:"LEN counts characters, including spaces.", when:"“the number of characters in …”.",
+        how:"Type =LEN(C2).", trap:null },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"I2", accept:["=LEN(C2)"] },
+      solve(sp){ SH(sp,"Members").cells["I2"]={ f:"LEN(C2)" }; } },
+
+    { n:6, obj:"4.3c", points:13,
+      instruction:"In cell J2 of the Members worksheet, combine the first name in A2 and the last name in B2 with a single space between them.",
+      coach:{ what:"CONCAT joins text; a separator must be added as its own argument. The & operator does the same.",
+        when:"“combine … with a space between”.",
+        how:'Type =CONCAT(A2," ",B2) or =A2&" "&B2.', trap:"concat-vs-textjoin" },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"J2", accept:['=CONCAT(A2," ",B2)','=A2&" "&B2'] },
+      solve(sp){ SH(sp,"Members").cells["J2"]={ f:'A2&" "&B2' }; } },
+
+    { n:7, obj:"4.3c", points:13,
+      instruction:"In cell K2 of the Members worksheet, join all the member codes in C2:C31 into one cell separated by a semicolon, skipping any blank cells.",
+      coach:{ what:"TEXTJOIN(delimiter, ignore_empty, range) inserts one delimiter between every value across a range.",
+        when:"“separated by …, across a range, skipping blanks”.",
+        how:'Type =TEXTJOIN(";",TRUE,C2:C31).', trap:"concat-vs-textjoin" },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"K2", accept:['=TEXTJOIN(";",TRUE,C2:C31)'] },
+      solve(sp){ SH(sp,"Members").cells["K2"]={ f:'TEXTJOIN(";",TRUE,C2:C31)' }; } },
+
+    { n:8, obj:"4.3c", points:14,
+      instruction:"In cell L2 of the Members worksheet, display the first character of the first name in A2, capitalised.",
+      coach:{ what:"Nesting functions applies one to another's result; the inner runs first.",
+        when:"“the first letter … capitalised”, “the initial in upper case”.",
+        how:"Type =UPPER(LEFT(A2,1)).", trap:null },
+      check:{ kind:"formulaAt", sheet:"Members", cell:"L2", accept:["=UPPER(LEFT(A2,1))"] },
+      solve(sp){ SH(sp,"Members").cells["L2"]={ f:"UPPER(LEFT(A2,1))" }; } }
+  ]
+};
+
+/* ============================================================
+   CLASS 10 — Charts (team performance report)
+   ============================================================ */
+LABS[10] = {
+  cls: 10,
+  scenario: { name: "Aster Consulting — team performance report",
+    blurb: "You build and refine the charts the partners will see: a column chart, a chart sheet, added series, switched axes, and accessibility." },
+  build(){
+    const salesRows = [];
+    for(let i = 0; i < 12; i++) salesRows.push([["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][i], 100 + ((i * 37) % 400)]);
+    const trends = dataSheet("Trends", ["Quarter", "Y2024", "Y2025"],
+      [["Q1", 120, 150], ["Q2", 140, 160], ["Q3", 130, 175], ["Q4", 160, 190]]);
+    trends.charts = [{ type:"col", title:"", series:[
+      { nameRef:"Trends!$B$1", vals:"Trends!$B$2:$B$5", cats:"Trends!$A$2:$A$5" } ] }];
+    const compare = dataSheet("Compare", ["Product", "North", "South"],
+      [["Alpha", 40, 55], ["Beta", 60, 45], ["Gamma", 35, 70]]);
+    compare.charts = [{ type:"col", title:"", series:[
+      { nameRef:"Compare!$B$1", vals:"Compare!$B$2:$B$4", cats:"Compare!$A$2:$A$4" },
+      { nameRef:"Compare!$C$1", vals:"Compare!$C$2:$C$4", cats:"Compare!$A$2:$A$4" } ] }];
+    return { sheets: [
+      dataSheet("Sales", ["Month", "Revenue"], salesRows),
+      trends, compare,
+      dataSheet("Source", ["Region", "Total"], [["West", 820], ["East", 660], ["North", 540], ["South", 710]])
+    ] };
+  },
+  tasks: [
+    { n:1, obj:"5.1a", points:12,
+      instruction:"On the Sales worksheet, create a clustered column chart from the range A1:B13.",
+      coach:{ what:"An embedded chart plots selected data as columns, bars, lines or a pie on the sheet.",
+        when:"“create a … chart from …”, comparing values as vertical bars = clustered column.",
+        how:"Select A1:B13, Insert > Column > Clustered Column (or Alt+F1 for a quick embedded chart).",
+        trap:null },
+      check:{ kind:"chartCheck", sheet:"Sales", type:"col", seriesMin:1, desc:"a clustered column chart on the Sales sheet" },
+      solve(sp){ SH(sp,"Sales").charts=[{ type:"col", title:"", series:[{ nameRef:"Sales!$B$1", vals:"Sales!$B$2:$B$13", cats:"Sales!$A$2:$A$13" }] }]; } },
+
+    { n:2, obj:"5.2c", points:12,
+      instruction:"On the Sales worksheet, add the chart title Monthly Revenue, add a vertical axis title Revenue, and show the data labels on the chart.",
+      coach:{ what:"Chart elements — title, axis titles, data labels, legend, gridlines — are added from the + button.",
+        when:"“add the chart title …”, “axis title …”, “show data labels”.",
+        how:"Select the chart, use the + (Chart Elements) button or Chart Design > Add Chart Element.",
+        trap:null },
+      check:{ kind:"chartCheck", sheet:"Sales", titleContains:"Monthly Revenue", axTitleContains:"Revenue", dataLabels:true, desc:"title Monthly Revenue, a Revenue axis title, and data labels" },
+      solve(sp){ const c=SH(sp,"Sales").charts[0]; c.title="Monthly Revenue"; c.axTitles={ val:"Revenue" }; c.dataLabels=true; } },
+
+    { n:3, obj:"5.3c", points:12,
+      instruction:"On the Sales worksheet, add the alternative text Monthly revenue by month to the chart.",
+      coach:{ what:"Alt text describes a chart for screen readers; the Accessibility Checker flags charts that lack it.",
+        when:"“add alternative text …”, “describe the chart for accessibility”.",
+        how:"Right-click the chart > Edit Alt Text, type the description.",
+        trap:null },
+      check:{ kind:"altTextContains", sheet:"Sales", text:"revenue", desc:"alt text mentioning revenue on the Sales chart" },
+      solve(sp){ SH(sp,"Sales").charts[0].altText="Monthly revenue by month"; } },
+
+    { n:4, obj:"5.1b", points:13,
+      instruction:"Create a chart of the data on the Source worksheet on its own chart sheet named RevChart.",
+      coach:{ what:"A chart sheet is a full-page sheet containing only a chart.",
+        when:"“on its own chart sheet”, “on a new sheet named …”.",
+        how:"Select the data and press F11, or Chart Design > Move Chart > New sheet and type the name.",
+        trap:null },
+      check:{ kind:"chartCheck", chartsheetName:"RevChart", seriesMin:1, desc:"a chart sheet named RevChart" },
+      solve(sp){ sp.sheets.push({ name:"RevChart", kind:"chartsheet", charts:[{ type:"col", title:"Regional Totals", series:[{ nameRef:"Source!$B$1", vals:"Source!$B$2:$B$5", cats:"Source!$A$2:$A$5" }] }] }); } },
+
+    { n:5, obj:"5.2a", points:13,
+      instruction:"On the Trends worksheet, add the Y2025 data in C1:C5 to the existing chart as a second series.",
+      coach:{ what:"Select Data > Add appends a new series to an existing chart.",
+        when:"“add … as a new/second series to the chart”.",
+        how:"Select the chart, Chart Design > Select Data > Add, set name and values (or drag the source handle).",
+        trap:null },
+      check:{ kind:"chartCheck", sheet:"Trends", seriesEquals:2, desc:"the Trends chart with a second series added" },
+      solve(sp){ SH(sp,"Trends").charts[0].series.push({ nameRef:"Trends!$C$1", vals:"Trends!$C$2:$C$5", cats:"Trends!$A$2:$A$5" }); } },
+
+    { n:6, obj:"5.3a", points:12,
+      instruction:"On the Trends worksheet, apply the chart layout that adds a data table beneath the chart.",
+      coach:{ what:"Quick Layouts apply a packaged arrangement of elements — one adds a data table under the plot.",
+        when:"“apply the layout that …”, “add a data table beneath”.",
+        how:"Select the chart, Chart Design > Quick Layout, choose the layout with a data table.",
+        trap:null },
+      check:{ kind:"chartCheck", sheet:"Trends", dTable:true, desc:"a data table shown beneath the Trends chart" },
+      solve(sp){ SH(sp,"Trends").charts[0].dTable=true; } },
+
+    { n:7, obj:"5.3b", points:12,
+      instruction:"On the Trends worksheet, apply a different chart style to the chart from the Chart Styles gallery.",
+      coach:{ what:"Chart Styles and Change Colors restyle a chart from the gallery.",
+        when:"“apply a chart style …”, “change the chart colours”.",
+        how:"Select the chart, Chart Design > Chart Styles, pick a style.",
+        trap:null },
+      check:{ kind:"chartCheck", sheet:"Trends", styleApplied:true, desc:"a chart style applied to the Trends chart" },
+      solve(sp){ const c=SH(sp,"Trends").charts[0]; c.styleVal=6; c.styleParts=true; } },
+
+    { n:8, obj:"5.2b", points:12,
+      instruction:"On the Compare worksheet, switch the chart so the products become the categories on the horizontal axis and the two regions become the series.",
+      coach:{ what:"Switch Row/Column swaps which dimension is the category axis and which is the series.",
+        when:"“switch …”, “make X the categories instead of Y”.",
+        how:"Select the chart, Chart Design > Switch Row/Column.",
+        trap:null },
+      check:{ kind:"chartCheck", sheet:"Compare", seriesEquals:3, desc:"the Compare chart switched so products are the series (3 series)" },
+      solve(sp){ SH(sp,"Compare").charts[0].series=[
+        { nameRef:"Compare!$A$2", vals:"Compare!$B$2:$C$2", cats:"Compare!$B$1:$C$1" },
+        { nameRef:"Compare!$A$3", vals:"Compare!$B$3:$C$3", cats:"Compare!$B$1:$C$1" },
+        { nameRef:"Compare!$A$4", vals:"Compare!$B$4:$C$4", cats:"Compare!$B$1:$C$1" } ]; } }
+  ]
+};
+/* ============================================================
+   LAB CORE — assemble starter/solution specs, generate bytes,
+   parse uploads, grade, and self-test.
+   ============================================================ */
+function buildInstructionsSheet(lab){
+  const cells = {}, style = {};
+  cells["A1"] = { v: "MO-210 Lab — Class " + lab.cls + ": " + lab.scenario.name };
+  style["A1"] = { bold: true, size: 14 };
+  cells["A2"] = { v: lab.scenario.blurb };
+  cells["A3"] = { v: "Complete each task in Excel, save, then upload the file back to the app. Do not edit this Instructions sheet." };
+  let r = 5;
+  lab.tasks.forEach(t => { cells["A" + r] = { v: "Task " + t.n + " (" + t.obj + "): " + t.instruction }; r++; });
+  return { name: "Instructions", cells, style, colW: { A: 92 } };
+}
+
+function labStarterSpec(cls){
+  const lab = LABS[cls];
+  const base = lab.build();
+  base.sheets.unshift(buildInstructionsSheet(lab));
+  base.definedNames = base.definedNames || [];
+  base.definedNames.push({ name: "MO210_LAB_C" + cls + "_V1", ref: "Instructions!$A$1", hidden: true });
+  base.core = Object.assign({ creator: "", title: "", keywords: "" }, base.core || {});
+  return base;
+}
+function labSolutionSpec(cls){
+  const clone = JSON.parse(JSON.stringify(labStarterSpec(cls)));
+  LABS[cls].tasks.forEach(t => t.solve(clone));
+  return clone;
+}
+
+function gradeModel(cls, model){
+  const tasks = LABS[cls].tasks.map(t => {
+    const r = runCheck(model, t);
+    return { n: t.n, obj: t.obj, points: t.points, pass: r.pass, found: r.found, expected: r.expected };
+  });
+  const total = tasks.reduce((s, t) => s + t.points, 0);
+  const earned = tasks.reduce((s, t) => s + (t.pass ? t.points : 0), 0);
+  return { tasks, earned, total, pct: total ? Math.round(earned / total * 100) : 0 };
+}
+
+async function generateLabBytes(cls){ return XL_write(labStarterSpec(cls)); }
+
+/* verify the uploaded model belongs to this class */
+function labMarkerClass(model){ return model.marker ? model.marker.cls : null; }
+
+/* parse an uploaded workbook and grade it, or throw a coded error */
+async function gradeUpload(cls, arrayBuffer){
+  if(!zipSupported()) throw new Error("browser-unsupported");
+  let model;
+  try { model = await XL_read(arrayBuffer); }
+  catch(e){ throw new Error(e.message === "not-zip" ? "not-xlsx" : (e.message === "not-xlsx" ? "not-xlsx" : "read:" + e.message)); }
+  const mc = labMarkerClass(model);
+  if(mc === null) throw new Error("no-marker");
+  if(mc !== cls) throw new Error("wrong-class:" + mc);
+  return gradeModel(cls, model);
+}
+
+/* self-test: write starter + solution, read back, grade */
+async function selfTestClass(cls){
+  const starterBytes = await XL_write(labStarterSpec(cls));
+  const starterModel = await XL_read(starterBytes.buffer.slice(0));
+  const starterGrade = gradeModel(cls, starterModel);
+  const solutionBytes = await XL_write(labSolutionSpec(cls));
+  const solutionModel = await XL_read(solutionBytes.buffer.slice(0));
+  const solutionGrade = gradeModel(cls, solutionModel);
+  const xmlErrors = await validateXmlParts(starterBytes);
+  return {
+    cls,
+    starterPct: starterGrade.pct,
+    solutionPct: solutionGrade.pct,
+    starterPasses: starterGrade.tasks.filter(t => t.pass).map(t => t.n + "/" + t.obj),
+    solutionFailures: solutionGrade.tasks.filter(t => !t.pass).map(t => ({ n: t.n, obj: t.obj, found: t.found, expected: t.expected })),
+    markerOk: labMarkerClass(starterModel) === cls,
+    xmlErrors
+  };
+}
+async function selfTestAll(){
+  const out = [];
+  for(const k of Object.keys(LABS).map(Number).sort((a,b)=>a-b)) out.push(await selfTestClass(k));
+  return out;
+}
+async function validateXmlParts(bytes){
+  const parts = await zipRead(bytes.buffer.slice(0));
+  const errs = [];
+  for(const [name, data] of parts){
+    if(/\.(xml|rels)$/.test(name)){
+      const doc = parseXml(data);
+      if(doc.getElementsByTagName("parsererror").length) errs.push(name);
+    }
+  }
+  return errs;
+}
+
+/* coverage: every lab-gradeable objective has at least one lab task */
+function allSyllabusObjectives(){
+  const ids = [];
+  SYLLABUS.forEach(d => d.groups.forEach(g => g.objs.forEach(o => ids.push(o.id))));
+  return ids;
+}
+function labObjectivesCovered(){
+  const set = new Set();
+  Object.values(LABS).forEach(lab => lab.tasks.forEach(t => set.add(t.obj)));
+  return set;
+}
+function labCoverageGaps(){
+  const covered = labObjectivesCovered();
+  return allSyllabusObjectives().filter(id => !LAB_EXEMPT[id] && !covered.has(id));
+}
+/* ============================================================
+   LAB UI — the download/upload/grade screen with Coach panels
+   ============================================================ */
+function downloadBytes(bytes, name, mime){
+  const blob = new Blob([bytes], { type: mime });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+function labErrorMessage(code, cls){
+  if(code === "browser-unsupported") return "This browser can't unzip .xlsx files here. Use a current version of Chrome, Edge, Firefox, or Safari — or skip the lab to continue.";
+  if(code === "not-xlsx") return "That file isn't a valid .xlsx workbook. Please upload the .xlsx you downloaded (not a CSV, PDF, or renamed file).";
+  if(code === "no-marker") return "This workbook has no MO-210 lab marker. Please upload the Class " + cls + " file this app generated.";
+  if(code && code.indexOf("wrong-class:") === 0) return "This is the Class " + code.split(":")[1] + " lab workbook, not Class " + cls + ". Please upload the Class " + cls + " file.";
+  return "Couldn't read that file: " + String(code).replace(/^read:/, "");
+}
+
+function coachHtml(t, openIt){
+  const c = t.coach;
+  const trapBlock = (c.trap && TRAPS[c.trap])
+    ? '<div><b>The trap — <span class="badge trap">' + esc(c.trap) + '</span></b><p>' + esc(TRAPS[c.trap]) + "</p></div>"
+    : '<div><b>The trap</b><p>No classic trap here — just translate the outcome wording into the exact command.</p></div>';
+  return '<details class="coach"' + (openIt ? " open" : "") + '><summary>Coach — the how, why &amp; when</summary>'
+    + '<div class="coachgrid">'
+    + "<div><b>What it's for</b><p>" + esc(c.what) + "</p></div>"
+    + "<div><b>When the exam wants it</b><p>" + esc(c.when) + "</p></div>"
+    + "<div><b>Best way to execute</b><p>" + esc(c.how) + "</p></div>"
+    + trapBlock
+    + "</div></details>";
+}
+
+function viewLab(cls){
+  const lab = LABS[cls];
+  const g = (app.lab && app.lab.cls === cls) ? app.lab.grade : null;
+  const err = (app.lab && app.lab.cls === cls) ? app.lab.error : null;
+  const busy = !!(app.lab && app.lab.busy);
+  const rec = state.labs[cls];
+
+  let h = '<div class="card"><div class="spread"><h2>Class ' + cls + " Lab — " + esc(lab.scenario.name) + "</h2>"
+    + '<span class="badge obj">hands-on</span></div>'
+    + '<p class="small muted">' + esc(lab.scenario.blurb) + "</p>"
+    + '<p class="small">This lab grades the <b>end state</b> of your saved workbook the way the real exam does — by what the file contains, not how you got there. A handful of objectives are application settings a saved file can\'t show (the Quick Access Toolbar, Find/Replace and Go To as methods, Format Painter, web import, and file export); those stay <b>quiz-verified only</b>.</p>';
+
+  if(!zipSupported()){
+    h += '<div class="feedback bad">This browser can\'t unzip .xlsx files here. Use a current version of Chrome, Edge, Firefox, or Safari to run labs — or use “Skip lab for now” below to continue.</div>';
+  } else {
+    h += '<div class="row"><button class="primary" id="labDownload">Download the Class ' + cls + " workbook</button>";
+    if(lab.companion) h += '<button id="labCompanion">Download ' + esc(lab.companion.name) + "</button>";
+    h += '<label class="btnlike" id="labUploadLabel">Upload completed workbook<input type="file" id="labUpload" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden"></label>'
+      + (busy ? '<span class="small muted">Reading &amp; grading…</span>' : "") + "</div>"
+      + '<p class="small muted">Open it in Excel, complete the tasks below, save, then upload the file back here. You can fix misses and re-upload — your best score counts.</p>';
+  }
+
+  if(err) h += '<div class="feedback bad">' + esc(err) + "</div>";
+  if(g){
+    h += '<div class="feedback ' + (g.pct === 100 ? "good" : "neutral") + '"><b>Lab score: ' + g.pct + "%</b> — " + g.earned + " of " + g.total + " points"
+      + (rec && rec.attempts > 1 ? " · attempt " + rec.attempts + ", best " + rec.bestPct + "%" : "") + ". "
+      + (g.pct === 100 ? "Every task passed." : "Fix the missed tasks in Excel and upload again.") + "</div>";
+  }
+
+  h += '<div class="row" style="margin-top:.6rem">';
+  if(labSubmitted(cls) || labSkipped(cls) || g)
+    h += '<button class="primary" data-startquiz="' + cls + '">' + (quizDone(cls) ? "Retake" : "Take") + " the Class " + cls + " Quiz</button>";
+  h += '<button id="btnBack">Back to classes</button>';
+  if(!labSubmitted(cls)) h += '<button class="small" id="labSkip">Skip lab for now →</button>';
+  h += "</div></div>";
+
+  h += '<div class="card"><h3>Tasks (' + lab.tasks.length + ")</h3>";
+  lab.tasks.forEach(t => {
+    const res = g ? g.tasks.find(x => x.n === t.n) : null;
+    h += '<div class="labtask" id="labtask-' + cls + "-" + t.n + '">'
+      + '<div class="spread"><div><b>Task ' + t.n + "</b> "
+      + '<span class="badge obj">' + esc(t.obj) + "</span> "
+      + '<span class="small muted">' + t.points + " pts</span></div>"
+      + (res ? '<span class="badge ' + (res.pass ? "done" : "trap") + '">' + (res.pass ? "Passed" : "Missed") + "</span>" : "")
+      + "</div>"
+      + '<p class="stem" style="margin:.3em 0">' + esc(t.instruction) + "</p>";
+    if(res && !res.pass){
+      h += '<div class="feedback bad small" style="margin:.4em 0"><b>Found vs expected.</b> ' + esc(res.found) + ". " + esc(res.expected) + "."
+        + (t.coach.trap && TRAPS[t.coach.trap] ? ' <span class="badge trap">' + esc(t.coach.trap) + "</span>" : "") + "</div>";
+    }
+    h += coachHtml(t, !!(res && !res.pass));
+    h += "</div>";
+  });
+  h += "</div>";
+  return h;
+}
+
+function wireLab(){
+  const cls = app.lab ? app.lab.cls : null;
+  if(cls == null) return;
+
+  const dl = $("#labDownload");
+  if(dl) dl.addEventListener("click", async () => {
+    dl.disabled = true; const old = dl.textContent; dl.textContent = "Generating…";
+    try{ const bytes = await generateLabBytes(cls); downloadBytes(bytes, "MO210-Lab-Class" + cls + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); }
+    catch(e){ app.lab.error = "Couldn't generate the workbook: " + e.message; render(); return; }
+    finally{ dl.disabled = false; dl.textContent = old; }
+  });
+
+  const comp = $("#labCompanion");
+  if(comp) comp.addEventListener("click", () => {
+    const c = LABS[cls].companion;
+    downloadBytes(new TextEncoder().encode(c.text), c.name, "text/csv");
+  });
+
+  const up = $("#labUpload");
+  if(up) up.addEventListener("change", async () => {
+    if(!up.files || !up.files[0]) return;
+    const file = up.files[0];
+    app.lab.busy = true; app.lab.error = null; render();
+    try{
+      const buf = await file.arrayBuffer();
+      const grade = await gradeUpload(cls, buf);
+      recordLabAttempt(cls, grade);
+      app.lab.grade = grade; app.lab.busy = false; app.lab.error = null;
+    }catch(e){
+      app.lab.busy = false; app.lab.grade = null;
+      app.lab.error = labErrorMessage(e.message, cls);
+    }
+    render();
+  });
+
+  const sk = $("#labSkip");
+  if(sk) sk.addEventListener("click", () => {
+    if(confirm("Skip the Class " + cls + " lab? The Quiz will unlock, and the Syllabus Tracker will mark this lab as not completed (skipped).")){
+      skipLab(cls); render();
+    }
+  });
+}
+/* ============================================================
    BOOT — load-time self-checks + init
    ============================================================ */
 function runSelfChecks(){
-  const results = { coverage:true, perClass:true, scope:true, problems:[] };
+  const results = { coverage:true, perClass:true, scope:true, labCoverage:true, problems:[] };
 
   // 1) Every lettered objective has at least 3 tagged questions,
   //    every question's tag exists in the syllabus, class mapping is consistent.
@@ -4717,8 +7513,8 @@ function runSelfChecks(){
     if(n < 30){ results.perClass = false; results.problems.push("class:" + c.n + "=" + n); }
   });
 
-  // 3) Scope guard: no banned out-of-syllabus feature appears in the bank or lessons.
-  let content = JSON.stringify(BANK) + JSON.stringify(SHORTCUTS) + JSON.stringify(TRAPS);
+  // 3) Scope guard: no banned out-of-syllabus feature appears in the bank, lessons or labs.
+  let content = JSON.stringify(BANK) + JSON.stringify(SHORTCUTS) + JSON.stringify(TRAPS) + JSON.stringify(LABS);
   for(let i = 1; i <= 10; i++) content += LESSONS[i];
   const banned = [
     [/XLOOKUP/i, "XLOOKUP"], [/VLOOKUP/i, "VLOOKUP"], [/HLOOKUP/i, "HLOOKUP"],
@@ -4734,10 +7530,16 @@ function runSelfChecks(){
     if(hit){ results.scope = false; results.problems.push("scope:" + label); }
   });
 
+  // 4) Lab coverage: every lab-gradeable objective (i.e. not exempt) has at least one lab task.
+  const gaps = labCoverageGaps();
+  gaps.forEach(id => console.assert(false, "MO-210 lab coverage: objective " + id + " has no lab task and is not exempt"));
+  if(gaps.length){ results.labCoverage = false; gaps.forEach(id => results.problems.push("labgap:" + id)); }
+
   console.log("MO-210 self-check — bank: " + BANK.length + " questions | per-class:", perClass,
     "| objective coverage " + (results.coverage ? "OK" : "FAIL")
     + " | 30-per-class " + (results.perClass ? "OK" : "FAIL")
-    + " | scope guard " + (results.scope ? "OK" : "FAIL"));
+    + " | scope guard " + (results.scope ? "OK" : "FAIL")
+    + " | lab coverage " + (results.labCoverage ? "OK" : "FAIL (" + gaps.join(",") + ")"));
   return results;
 }
 
@@ -4747,11 +7549,15 @@ const __checks = runSelfChecks();
 window.__mo210 = {
   get state(){ return state; },
   set state(s){ state = s; },
-  saveState, loadState, migrateV1, BANK, SYLLABUS, CLASSES, LESSONS, TRAPS, SHORTCUTS,
+  saveState, loadState, migrateV1, migrateV2, BANK, SYLLABUS, CLASSES, LESSONS, TRAPS, SHORTCUTS,
   buildPractice, buildClassQuiz, submitClassQuiz, buildMock, submitMock,
   reviewPool, objMastery, gradeFormula, normFormula, gradeTask,
   practiceDone, quizDone, quizUnlocked, classUnlocked, mockUnlocked,
-  app, render, checks: __checks, LS_KEY, LS_KEY_V1
+  labUnlocked, labDone, labSkipped, labSubmitted, quizDoneAll: quizDone,
+  recordLabAttempt, skipLab, labVerifiedObjectives, labCoverageGaps,
+  LABS, LAB_EXEMPT, labStarterSpec, labSolutionSpec, generateLabBytes, gradeUpload,
+  gradeModel, selfTestClass, selfTestAll, XL_read, XL_write, zipSupported,
+  app, render, checks: __checks, LS_KEY, LS_KEY_V2, LS_KEY_V1
 };
 
 render();
